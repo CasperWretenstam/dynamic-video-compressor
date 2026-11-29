@@ -54,9 +54,14 @@ public partial class App : Application
         builder.Services.AddSingleton<CompressionRunner>();
         builder.Services.AddSingleton<SettingsStore>();
         builder.Services.AddSingleton<MainWindow>();
-        // The file picker opens over the main window.
+        // The pickers open over the main window, and its launcher opens
+        // folders.
         builder.Services.AddSingleton<IVideoFilePicker>(services =>
             new VideoFilePicker(services.GetRequiredService<MainWindow>()));
+        builder.Services.AddSingleton<IFolderPicker>(services =>
+            new FolderPicker(services.GetRequiredService<MainWindow>()));
+        builder.Services.AddSingleton<IFileManager>(services =>
+            new FileManager(services.GetRequiredService<MainWindow>(), services.GetRequiredService<ILogger<FileManager>>()));
         builder.Services.AddSingleton<QueueViewModel>();
         builder.Services.AddSingleton<SettingsViewModel>();
         builder.Services.AddSingleton<MainWindowViewModel>();

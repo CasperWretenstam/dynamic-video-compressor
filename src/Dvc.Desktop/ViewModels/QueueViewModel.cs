@@ -31,6 +31,7 @@ public partial class QueueViewModel : ObservableObject
     private const int MaxConcurrentProbes = 2;
 
     private readonly IVideoFilePicker _filePicker;
+    private readonly IFileManager _fileManager;
     private readonly CompressionRunner _compressionRunner;
     private readonly SettingsStore _settingsStore;
     private readonly ILogger<QueueViewModel> _logger;
@@ -52,10 +53,11 @@ public partial class QueueViewModel : ObservableObject
     private bool _wasPaused;
 
     public QueueViewModel(
-        IVideoFilePicker filePicker, CompressionRunner compressionRunner, SettingsStore settingsStore,
-        ILogger<QueueViewModel> logger)
+        IVideoFilePicker filePicker, IFileManager fileManager, CompressionRunner compressionRunner,
+        SettingsStore settingsStore, ILogger<QueueViewModel> logger)
     {
         _filePicker = filePicker;
+        _fileManager = fileManager;
         _compressionRunner = compressionRunner;
         _settingsStore = settingsStore;
         _logger = logger;
@@ -105,8 +107,10 @@ public partial class QueueViewModel : ObservableObject
     public bool IsEmpty => Items.Count == 0;
 
     /// <summary>
-    /// A message about the last videos the user tried to add, naming any that
-    /// were skipped and why. Null when there's nothing to say.
+    /// A message about something the user just did: the files skipped when
+    /// adding videos and why, or why a compressed video couldn't be shown in
+    /// its folder (<c>ShowInFolderCommand</c>). Null when there's nothing to
+    /// say.
     /// </summary>
     [ObservableProperty]
     public partial string? Notice { get; set; }
@@ -342,6 +346,27 @@ public partial class QueueViewModel : ObservableObject
         }
     }
 
+    // Each video's button shares the one command, so one opening doesn't
+    // disable the rest.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ShowInFolderAsync(QueueItemViewModel item)
+    {
+        if (item.OutputPath is not { } path)
+        {
+            return;
+        }
+
+        if (!File.Exists(path))
+        {
+            Notice = $"{Path.GetFileName(path)} is no longer in {Path.GetDirectoryName(path)}. " +
+                "It may have been moved, renamed or deleted.";
+        }
+        else if (!await _fileManager.ShowFileAsync(path))
+        {
+            Notice = $"The folder holding {Path.GetFileName(path)} couldn't be opened.";
+        }
+    }
+
     [RelayCommand]
     private void DismissNotice() => Notice = null;
 
@@ -431,9 +456,15 @@ public partial class QueueViewModel : ObservableObject
         using var cancellation = new CancellationTokenSource();
         _currentCancellation = cancellation;
         _removeCurrentWhenStopped = false;
+
+        // The settings as they are when the video starts, so a change made
+        // while videos wait applies to each one that hasn't started yet, and
+        // not to this one even if it still has to wait for its probe.
+        var settings = _settingsStore.Current;
         item.Status = QueueItemStatus.Compressing;
         item.Details = null;
         item.SizeChange = null;
+        item.OutputPath = null;
         item.ClearProgress();
         CurrentItem = item;
         OnQueueChanged();
@@ -458,10 +489,8 @@ public partial class QueueViewModel : ObservableObject
             var source = await item.SourceProbe!.WaitAsync(cancellation.Token);
             item.Source = source;
 
-            // The settings as they are now, so a change made while videos
-            // wait applies to each one that hasn't started yet.
-            var video = await _compressionRunner.CompressAsync(
-                source, _settingsStore.Current, progress, cancellation.Token);
+            var video = await _compressionRunner.CompressAsync(source, settings, progress, cancellation.Token);
+            item.OutputPath = video.OutputPath;
             item.Status = QueueItemStatus.Done;
             item.SizeChange = DisplayText.SizeChange(source.SizeBytes, video.SizeBytes);
             item.Details = string.Join(Environment.NewLine, [$"Saved to {video.OutputPath}", .. video.Warnings]);

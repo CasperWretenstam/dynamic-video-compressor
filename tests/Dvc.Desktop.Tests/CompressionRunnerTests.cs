@@ -10,14 +10,19 @@ public class CompressionRunnerTests : IDisposable
     private readonly TempFolder _outputs = new();
     private readonly FakeCompressionService _compressionService = new();
 
+    // In a subfolder, as the default folder is, so compressing has to
+    // create it.
+    private readonly string _outputFolder;
+
+    public CompressionRunnerTests() => _outputFolder = Path.Combine(_outputs.Path, "Output");
+
     public void Dispose()
     {
         _sources.Dispose();
         _outputs.Dispose();
     }
 
-    private CompressionRunner CreateRunner() =>
-        new(_compressionService, NullLogger<CompressionRunner>.Instance, Path.Combine(_outputs.Path, "Output"));
+    private CompressionRunner CreateRunner() => new(_compressionService, NullLogger<CompressionRunner>.Instance);
 
     [Fact]
     public async Task CompressAsync_SavesUnderTheSourcesNameAndLeavesTheSourceAlone()
@@ -27,9 +32,9 @@ public class CompressionRunnerTests : IDisposable
 
         var video = await CompressAsync(runner, source);
 
-        Assert.Equal(Path.Combine(runner.OutputFolder, "clip.mp4"), video.OutputPath);
+        Assert.Equal(Path.Combine(_outputFolder, "clip.mp4"), video.OutputPath);
         Assert.Equal(FakeCompressionService.EncodedContent, File.ReadAllText(video.OutputPath));
-        Assert.Equal(["clip.mp4"], Directory.GetFiles(runner.OutputFolder).Select(Path.GetFileName));
+        Assert.Equal(["clip.mp4"], Directory.GetFiles(_outputFolder).Select(Path.GetFileName));
         Assert.Equal("original", File.ReadAllText(source));
     }
 
@@ -42,8 +47,49 @@ public class CompressionRunnerTests : IDisposable
         var first = await CompressAsync(runner, source);
         var second = await CompressAsync(runner, source);
 
-        Assert.Equal(Path.Combine(runner.OutputFolder, "clip.mp4"), first.OutputPath);
-        Assert.Equal(Path.Combine(runner.OutputFolder, "clip (1).mp4"), second.OutputPath);
+        Assert.Equal(Path.Combine(_outputFolder, "clip.mp4"), first.OutputPath);
+        Assert.Equal(Path.Combine(_outputFolder, "clip (1).mp4"), second.OutputPath);
+    }
+
+    [Fact]
+    public async Task CompressAsync_IntoTheSourcesOwnFolder_NeverOverwritesTheSource()
+    {
+        var source = _sources.File("clip.mp4", "original");
+        var runner = CreateRunner();
+
+        var video = await CompressAsync(runner, source, TestSettings.SavingTo(_sources.Path));
+
+        Assert.Equal(Path.Combine(_sources.Path, "clip (1).mp4"), video.OutputPath);
+        Assert.Equal("original", File.ReadAllText(source));
+        Assert.Equal(["clip (1).mp4", "clip.mp4"], _sources.FileNames());
+    }
+
+    [Fact]
+    public async Task CompressAsync_AFolderThatWasDeleted_IsCreatedAgain()
+    {
+        var source = _sources.File("clip.mov");
+        var runner = CreateRunner();
+        await CompressAsync(runner, source);
+        Directory.Delete(_outputFolder, recursive: true);
+
+        var video = await CompressAsync(runner, source);
+
+        Assert.Equal(Path.Combine(_outputFolder, "clip.mp4"), video.OutputPath);
+    }
+
+    [Fact]
+    public async Task CompressAsync_AFolderThatCantBeCreated_FailsWithTheReasonBeforeEncoding()
+    {
+        // A file where a folder on the path should be stops it being created.
+        var blocker = _outputs.File("blocker");
+        var folder = Path.Combine(blocker, "Output");
+        var runner = CreateRunner();
+
+        var ex = await Assert.ThrowsAsync<CompressionFailedException>(
+            () => CompressAsync(runner, _sources.File("clip.mov"), TestSettings.SavingTo(folder)));
+
+        Assert.StartsWith($"The output folder {folder} couldn't be created.", ex.Message);
+        Assert.Empty(_compressionService.EncodedInputs);
     }
 
     [Fact]
@@ -57,7 +103,7 @@ public class CompressionRunnerTests : IDisposable
             () => CompressAsync(runner, source));
 
         Assert.Equal("The encode failed.", ex.Message);
-        Assert.Empty(Directory.GetFiles(runner.OutputFolder));
+        Assert.Empty(Directory.GetFiles(_outputFolder));
     }
 
     [Fact]
@@ -69,12 +115,13 @@ public class CompressionRunnerTests : IDisposable
         using var cancellation = new CancellationTokenSource();
 
         var probed = await runner.ProbeAsync(source, CancellationToken.None);
-        var compression = runner.CompressAsync(probed, CompressionSettings.Default, progress: null, cancellation.Token);
-        await WaitForFileAsync(runner.OutputFolder);
+        var compression = runner.CompressAsync(
+            probed, TestSettings.SavingTo(_outputFolder), progress: null, cancellation.Token);
+        await WaitForFileAsync(_outputFolder);
         await cancellation.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => compression);
-        Assert.Empty(Directory.GetFiles(runner.OutputFolder));
+        Assert.Empty(Directory.GetFiles(_outputFolder));
     }
 
     [Fact]
@@ -111,16 +158,21 @@ public class CompressionRunnerTests : IDisposable
         var received = new List<EncodeProgress>();
 
         var probed = await runner.ProbeAsync(source, CancellationToken.None);
-        var video = await runner.CompressAsync(probed, CompressionSettings.Default, new ListProgress(received), CancellationToken.None);
+        var video = await runner.CompressAsync(
+            probed, TestSettings.SavingTo(_outputFolder), new ListProgress(received), CancellationToken.None);
 
         Assert.Equal(FakeCompressionService.EncodedContent.Length, video.SizeBytes);
         Assert.Equal([report], received);
     }
 
-    private static async Task<CompressedVideo> CompressAsync(CompressionRunner runner, string source)
+    // Compresses with the default settings, saving to the test's output
+    // folder unless the settings given say otherwise.
+    private async Task<CompressedVideo> CompressAsync(
+        CompressionRunner runner, string source, CompressionSettings? settings = null)
     {
         var probed = await runner.ProbeAsync(source, CancellationToken.None);
-        return await runner.CompressAsync(probed, CompressionSettings.Default, progress: null, CancellationToken.None);
+        return await runner.CompressAsync(
+            probed, settings ?? TestSettings.SavingTo(_outputFolder), progress: null, CancellationToken.None);
     }
 
     // Collects reports as they're made, on the reporting thread.
@@ -129,8 +181,8 @@ public class CompressionRunnerTests : IDisposable
         public void Report(EncodeProgress value) => reports.Add(value);
     }
 
-    // The fake encode writes its partial output before waiting to be
-    // cancelled, so a file appearing means the encode is under way.
+    // The temporary file is created just before the encode starts, so a
+    // file appearing means the encode is under way.
     private static async Task WaitForFileAsync(string folder)
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);

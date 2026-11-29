@@ -13,14 +13,16 @@ public class MainWindowViewModelTests : IDisposable
     private MainWindowViewModel CreateViewModel(FfmpegCheck? ffmpegCheck = null)
     {
         var settings = TestSettings.Store(_folder);
+        var fileManager = new FakeFileManager();
         return new(
             ffmpegCheck ?? new FfmpegCheck(NullLogger<FfmpegCheck>.Instance),
             new QueueViewModel(
                 new FakeFilePicker(),
-                new CompressionRunner(new FakeCompressionService(), NullLogger<CompressionRunner>.Instance, _folder.Path),
+                fileManager,
+                new CompressionRunner(new FakeCompressionService(), NullLogger<CompressionRunner>.Instance),
                 settings,
                 NullLogger<QueueViewModel>.Instance),
-            new SettingsViewModel(settings));
+            new SettingsViewModel(settings, new FakeFolderPicker(), fileManager));
     }
 
     [Fact]

@@ -6,9 +6,9 @@ using Microsoft.Extensions.Logging;
 namespace Dvc.Desktop.Services;
 
 /// <summary>
-/// Holds the user's compression settings and keeps them in a JSON file, so
-/// they're remembered between runs. The file is read once, when the store
-/// is created, and written whenever the settings change.
+/// Holds the user's settings (<c>CompressionSettings</c>) and keeps them in
+/// a JSON file, so they're remembered between runs. The file is read once,
+/// when the store is created, and written whenever the settings change.
 /// </summary>
 public sealed class SettingsStore
 {
@@ -108,6 +108,10 @@ public sealed class SettingsStore
             TargetSizeMb = Read<decimal>(root, "targetSizeMb") is { } size && CompressionSettings.IsValidTargetSizeMb(size)
                 ? size
                 : defaults.TargetSizeMb,
+            OutputFolder = root["outputFolder"] is JsonValue folderValue
+                && folderValue.TryGetValue<string>(out var folder) && CompressionSettings.IsValidOutputFolder(folder)
+                ? folder
+                : defaults.OutputFolder,
         };
     }
 

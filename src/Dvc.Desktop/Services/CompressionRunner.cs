@@ -5,28 +5,14 @@ using Microsoft.Extensions.Logging;
 namespace Dvc.Desktop.Services;
 
 /// <summary>
-/// Compresses one video into the output folder, leaving the source
-/// untouched and never overwriting a file.
+/// Compresses one video into the output folder its settings name, leaving
+/// the source untouched and never overwriting a file.
 /// </summary>
-/// <param name="outputFolder">
-/// Where compressed videos go, created when first needed. Null uses the
-/// default folder (<c>DefaultOutputFolder</c>).
-/// </param>
-public sealed class CompressionRunner(
-    IVideoCompressionService compressionService, ILogger<CompressionRunner> logger, string? outputFolder = null)
+public sealed class CompressionRunner(IVideoCompressionService compressionService, ILogger<CompressionRunner> logger)
 {
     // Up to five seconds in all for ffmpeg to release a file it was writing.
     private const int DeleteAttempts = 50;
     private static readonly TimeSpan DeleteRetryDelay = TimeSpan.FromMilliseconds(100);
-
-    /// <summary>
-    /// The folder compressed videos go to unless another is given:
-    /// <c>Dynamic Video Compressor</c> in the user's Videos folder.
-    /// </summary>
-    public static string DefaultOutputFolder { get; } = Path.Combine(VideosFolder(), "Dynamic Video Compressor");
-
-    /// <summary>The folder this runner writes compressed videos to.</summary>
-    public string OutputFolder { get; } = outputFolder ?? DefaultOutputFolder;
 
     /// <summary>
     /// What ffprobe finds about the video at <c>inputPath</c>, and its size
@@ -45,10 +31,12 @@ public sealed class CompressionRunner(
     }
 
     /// <summary>
-    /// Compresses a probed video with the given settings. The encode is
-    /// written to a temporary file in the output folder and only given its
-    /// final name once it's finished, so a half-written file never looks
-    /// done. On failure or cancellation the temporary file is deleted.
+    /// Compresses a probed video with the given settings, into the output
+    /// folder they name (<c>CompressionSettings.ResolvedOutputFolder</c>),
+    /// which is created if it doesn't exist. The encode is written to a
+    /// temporary file there and only given its final name once it's
+    /// finished, so a half-written file never looks done. On failure or
+    /// cancellation the temporary file is deleted.
     /// </summary>
     /// <param name="progress">
     /// Receives how far along the encode is, several times a second, on a
@@ -57,25 +45,26 @@ public sealed class CompressionRunner(
     /// <remarks>
     /// Throws <c>CompressionFailedException</c> for a failure whose message
     /// can be shown to the user, such as a file size too small for the
-    /// video's length.
+    /// video's length, or an output folder that can't be created or written
+    /// to.
     /// </remarks>
     public async Task<CompressedVideo> CompressAsync(
         SourceVideo source, CompressionSettings settings, IProgress<EncodeProgress>? progress,
         CancellationToken cancellationToken)
     {
         var inputPath = source.Path;
+        var outputFolder = settings.ResolvedOutputFolder;
 
         var request = settings.CreateRequest(inputPath);
         var output = CompressionPlanner.PlanOutput(request, source.Info);
         var plan = CompressionPlanner.PlanEncode(request, source.Info, output);
 
-        Directory.CreateDirectory(OutputFolder);
-        var temporaryPath = Path.Combine(OutputFolder, OutputNaming.TemporaryFileName(inputPath));
+        var temporaryPath = CreateTemporaryFile(outputFolder, inputPath);
 
         try
         {
             var result = await compressionService.EncodeAsync(plan, temporaryPath, progress, cancellationToken);
-            var outputPath = OutputNaming.MoveToFreeName(temporaryPath, OutputFolder, inputPath);
+            var outputPath = OutputNaming.MoveToFreeName(temporaryPath, outputFolder, inputPath);
 
             logger.LogInformation("Compressed {InputPath} to {OutputPath}", inputPath, outputPath);
             return new CompressedVideo(outputPath, result.OutputSizeBytes, [.. plan.Warnings, .. result.Warnings]);
@@ -86,6 +75,38 @@ public sealed class CompressionRunner(
             await TryDeleteAsync(temporaryPath);
             throw;
         }
+    }
+
+    // Creates the output folder if needed, and the empty file the encode is
+    // written to. Creating the file up front means a folder that can't be
+    // written to fails here, with a reason the user can act on, rather than
+    // as ffmpeg's raw output; ffmpeg then overwrites the file.
+    private static string CreateTemporaryFile(string outputFolder, string inputPath)
+    {
+        try
+        {
+            Directory.CreateDirectory(outputFolder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new CompressionFailedException(
+                $"The output folder {outputFolder} couldn't be created. Check that its drive is connected and " +
+                "that you can save files there, or choose another output folder in the settings.", ex);
+        }
+
+        var temporaryPath = Path.Combine(outputFolder, OutputNaming.TemporaryFileName(inputPath));
+        try
+        {
+            File.Create(temporaryPath).Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new CompressionFailedException(
+                $"The video couldn't be saved to the output folder {outputFolder}. Check that you can save files " +
+                "there, or choose another output folder in the settings.", ex);
+        }
+
+        return temporaryPath;
     }
 
     // The file picker filters by extension, but a name can still be typed
@@ -122,16 +143,6 @@ public sealed class CompressionRunner(
 
             await Task.Delay(DeleteRetryDelay);
         }
-    }
-
-    // MyVideos is empty on systems without a known Videos folder, such as a
-    // Linux desktop without XDG user directories.
-    private static string VideosFolder()
-    {
-        var videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-        return videos.Length > 0
-            ? videos
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Videos");
     }
 }
 

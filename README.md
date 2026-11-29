@@ -183,16 +183,26 @@ Files that aren't supported videos, folders, and videos already in the queue are
 
 ### Where output goes
 
-Compressed videos go to the `Dynamic Video Compressor` folder in your Videos folder (`Videos\Dynamic Video Compressor`), which is created when first needed. Each is an `.mp4` named after its source: `clip.mov` becomes `clip.mp4`, then `clip (1).mp4`, `clip (2).mp4` and so on if that name is taken. Nothing is ever overwritten, and the original video is never changed.
+Compressed videos go to the folder shown under **Save to** at the top of the settings panel. By default that's the `Dynamic Video Compressor` folder in your Videos folder (`Videos\Dynamic Video Compressor`), which is created when first needed.
+
+- **Change…** picks another folder, including the source videos' own folder. The choice is remembered, and applies to every video that hasn't started compressing yet.
+- **Open** opens the folder in Explorer.
+- **Use default** goes back to the default folder.
+- **Show in folder** on a finished video opens its folder in Explorer with the file selected. If the file has been moved or deleted since, the app says so.
+
+If the folder can't be used when a video's turn comes (its drive is unplugged, or you can't save files there), that video fails with a message saying so, and the folder setting is kept. A folder that's been deleted is created again.
+
+Each compressed video is an `.mp4` named after its source: `clip.mov` becomes `clip.mp4`, then `clip (1).mp4`, `clip (2).mp4` and so on if that name is taken. Nothing is ever overwritten, and the original video is never changed.
 
 While a video is being compressed, the unfinished output is a `clip.<random letters>.partial.mp4` file in the same folder. It gets its final name once the compression finishes, and is deleted if it fails or is stopped. If the app itself is killed mid-compression (e.g. from Task Manager), ffmpeg may finish on its own and leave the `.partial.mp4` file behind; it's safe to delete.
 
 ### Settings
 
-The settings panel on the right (**Settings** in the toolbar shows or hides it) sets how every video is compressed. A change applies to each video that hasn't started compressing yet, including ones already waiting; the video being compressed keeps the settings it started with.
+The settings panel on the right (**Settings** in the toolbar shows or hides it) sets how every video is compressed and where it's saved. A change applies to each video that hasn't started compressing yet, including ones already waiting; the video being compressed keeps the settings it started with.
 
 | Setting | Choices | Default |
 |---|---|---|
+| Save to | Any folder (see "Where output goes") | `Videos\Dynamic Video Compressor` |
 | Quality | Smaller size, Balanced or Higher quality, each described in the panel. Ignored while aiming for a file size | Balanced |
 | Resolution | Original, or up to 4K, 1440p, 1080p, 720p, 480p or 360p (the short side, so portrait videos work the same way) | Up to 1080p |
 | Framerate | Original, or up to 60, 30 or 24fps | Up to 30fps |

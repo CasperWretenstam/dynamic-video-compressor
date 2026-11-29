@@ -18,20 +18,29 @@ public sealed record SettingOption<T>(T Value, string Label, string Description 
 
 /// <summary>
 /// The settings panel: the choices on offer for each compression setting,
-/// the ones picked, and saving them to the settings store
+/// the ones picked, the output folder, and saving them to the settings store
 /// (<c>SettingsStore</c>) as soon as one changes.
 /// </summary>
 public partial class SettingsViewModel : ObservableObject
 {
+    // Windows and macOS file systems ignore case by default, so the same
+    // folder can come back from the picker under a differently cased path.
+    private static readonly StringComparer PathComparer =
+        OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+
     private readonly SettingsStore _store;
+    private readonly IFolderPicker _folderPicker;
+    private readonly IFileManager _fileManager;
 
     // Set while the choices are being set from saved settings, so doing
     // that doesn't save them straight back.
     private bool _applying;
 
-    public SettingsViewModel(SettingsStore store)
+    public SettingsViewModel(SettingsStore store, IFolderPicker folderPicker, IFileManager fileManager)
     {
         _store = store;
+        _folderPicker = folderPicker;
+        _fileManager = fileManager;
         Apply(store.Current);
     }
 
@@ -99,6 +108,19 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>Whether the quality tier applies, which it doesn't while aiming for a file size.</summary>
     public bool IsQualityEnabled => !AimForFileSize;
 
+    /// <summary>
+    /// The full path of the folder compressed videos are saved in: the one
+    /// the user chose, or the default folder.
+    /// </summary>
+    public string OutputFolder => _store.Current.ResolvedOutputFolder;
+
+    /// <summary>
+    /// Why the output folder couldn't be opened (<c>OpenOutputFolderCommand</c>),
+    /// such as a drive that isn't connected. Null when there's nothing to say.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? OutputFolderMessage { get; set; }
+
     private bool CanResetToDefaults() => _store.Current != CompressionSettings.Default;
 
     [RelayCommand(CanExecute = nameof(CanResetToDefaults))]
@@ -106,6 +128,63 @@ public partial class SettingsViewModel : ObservableObject
     {
         _store.Update(CompressionSettings.Default);
         Apply(CompressionSettings.Default);
+        OnSettingsChanged();
+    }
+
+    // The picker opens in the current folder. Choosing the default folder
+    // stores it as the default, so the reset button doesn't stay enabled for
+    // a folder that's already the default.
+    [RelayCommand]
+    private async Task ChangeOutputFolderAsync()
+    {
+        var folder = await _folderPicker.PickFolderAsync("Choose where to save compressed videos", OutputFolder);
+        if (folder is null)
+        {
+            return;
+        }
+
+        var isDefault = PathComparer.Equals(
+            Path.TrimEndingDirectorySeparator(folder), CompressionSettings.DefaultOutputFolder);
+        SetOutputFolder(isDefault ? null : folder);
+    }
+
+    private bool CanResetOutputFolder() => _store.Current.OutputFolder is not null;
+
+    [RelayCommand(CanExecute = nameof(CanResetOutputFolder))]
+    private void ResetOutputFolder() => SetOutputFolder(null);
+
+    // The folder is created first if it doesn't exist yet, as it would be
+    // for the first video saved there, since only an existing folder opens.
+    [RelayCommand]
+    private async Task OpenOutputFolderAsync()
+    {
+        var folder = OutputFolder;
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            OutputFolderMessage = "The folder doesn't exist and couldn't be created. Check that its drive is connected.";
+            return;
+        }
+
+        OutputFolderMessage = await _fileManager.OpenFolderAsync(folder) ? null : "The folder couldn't be opened.";
+    }
+
+    private void SetOutputFolder(string? folder)
+    {
+        _store.Update(_store.Current with { OutputFolder = folder });
+        OnSettingsChanged();
+    }
+
+    // Refreshes everything worked out from the saved settings rather than
+    // from the choices picked.
+    private void OnSettingsChanged()
+    {
+        OutputFolderMessage = null;
+        OnPropertyChanged(nameof(OutputFolder));
+        ResetOutputFolderCommand.NotifyCanExecuteChanged();
         ResetToDefaultsCommand.NotifyCanExecuteChanged();
     }
 
