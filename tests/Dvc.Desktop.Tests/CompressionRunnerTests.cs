@@ -1,3 +1,6 @@
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Dvc.Core.Compression;
 using Dvc.Desktop.Services;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -92,6 +95,33 @@ public class CompressionRunnerTests : IDisposable
         Assert.Empty(_compressionService.EncodedInputs);
     }
 
+    [WindowsFact]
+    [SupportedOSPlatform("windows")]
+    public async Task CompressAsync_AFolderThatCantBeWrittenTo_FailsWithTheReasonBeforeEncoding()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_outputs.Path, "Locked"));
+        var security = folder.GetAccessControl();
+        var denyCreatingFiles = new FileSystemAccessRule(
+            WindowsIdentity.GetCurrent().User!, FileSystemRights.CreateFiles, AccessControlType.Deny);
+        security.AddAccessRule(denyCreatingFiles);
+        folder.SetAccessControl(security);
+        var runner = CreateRunner();
+
+        try
+        {
+            var ex = await Assert.ThrowsAsync<CompressionFailedException>(
+                () => CompressAsync(runner, _sources.File("clip.mov"), TestSettings.SavingTo(folder.FullName)));
+
+            Assert.StartsWith($"The video couldn't be saved to the output folder {folder.FullName}.", ex.Message);
+            Assert.Empty(_compressionService.EncodedInputs);
+        }
+        finally
+        {
+            security.RemoveAccessRule(denyCreatingFiles);
+            folder.SetAccessControl(security);
+        }
+    }
+
     [Fact]
     public async Task CompressAsync_WhenTheEncodeFails_RethrowsAndLeavesNoOutput()
     {
@@ -163,6 +193,79 @@ public class CompressionRunnerTests : IDisposable
 
         Assert.Equal(FakeCompressionService.EncodedContent.Length, video.SizeBytes);
         Assert.Equal([report], received);
+    }
+
+    [Fact]
+    public void DeleteLeftoverFiles_DeletesOnlyTheAppsTemporaryFiles()
+    {
+        var leftovers = new[] { OutputNaming.TemporaryFileName("clip.mov"), OutputNaming.TemporaryFileName("other.mkv") };
+        foreach (var name in leftovers)
+        {
+            _outputs.File(name, "unfinished");
+        }
+
+        string[] kept =
+        [
+            "clip.mp4",
+            "clip.partial.mp4",
+            "notes.partial.mp4",
+            "clip.0123456789abcdef0123456789abcdef.mp4",
+            "clip.0123456789ABCDEF0123456789ABCDEF.partial.mp4",
+            "clip.0123456789abcdef0123456789abcdef.partial.mp4.txt",
+        ];
+        foreach (var name in kept)
+        {
+            _outputs.File(name);
+        }
+
+        var deleted = CreateRunner().DeleteLeftoverFiles(_outputs.Path);
+
+        Assert.Equal(2, deleted);
+        Assert.Equal(kept.Order(), _outputs.FileNames());
+    }
+
+    [Fact]
+    public void DeleteLeftoverFiles_InAFolderThatDoesntExist_DeletesNothing()
+    {
+        Assert.Equal(0, CreateRunner().DeleteLeftoverFiles(_outputFolder));
+    }
+
+    [WindowsFact]
+    public void DeleteLeftoverFiles_LeavesAFileThatsStillOpen()
+    {
+        var open = _outputs.File(OutputNaming.TemporaryFileName("clip.mov"));
+        var closed = _outputs.File(OutputNaming.TemporaryFileName("other.mov"));
+
+        // Opened the way ffmpeg opens its output, sharing reading and writing.
+        using (new FileStream(open, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+        {
+            Assert.Equal(1, CreateRunner().DeleteLeftoverFiles(_outputs.Path));
+        }
+
+        Assert.True(File.Exists(open));
+        Assert.False(File.Exists(closed));
+    }
+
+    [WindowsFact]
+    public async Task DeleteLeftoverFiles_DuringAnotherCompression_LeavesItsFileAndItFinishes()
+    {
+        var source = _sources.File("clip.mov");
+        _compressionService.HoldEncodes = true;
+
+        // The held encode has written its output and closed it, as ffmpeg
+        // has between two passes, so only the runner still has it open.
+        var probed = await CreateRunner().ProbeAsync(source, CancellationToken.None);
+        var compression = CreateRunner().CompressAsync(
+            probed, TestSettings.SavingTo(_outputFolder), progress: null, CancellationToken.None);
+        await WaitForFileAsync(_outputFolder);
+
+        var deleted = CreateRunner().DeleteLeftoverFiles(_outputFolder);
+        _compressionService.ReleaseEncode();
+        var video = await compression;
+
+        Assert.Equal(0, deleted);
+        Assert.Equal(FakeCompressionService.EncodedContent, File.ReadAllText(video.OutputPath));
+        Assert.Equal(["clip.mp4"], Directory.GetFiles(_outputFolder).Select(Path.GetFileName));
     }
 
     // Compresses with the default settings, saving to the test's output

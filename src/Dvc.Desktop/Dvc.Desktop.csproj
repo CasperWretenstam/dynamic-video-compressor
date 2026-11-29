@@ -8,6 +8,10 @@
          parameter lists (CS1573) are deliberate, so they don't warn. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <!-- The source-generated Windows API calls (LibraryImport) in
+         Services/KillOnCloseJob.cs pass a struct by pointer, which needs
+         unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

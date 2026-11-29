@@ -1,10 +1,12 @@
+using System.Text.RegularExpressions;
+
 namespace Dvc.Desktop.Services;
 
 /// <summary>
 /// Names a compressed video after its source, as an <c>.mp4</c> that never
 /// replaces an existing file.
 /// </summary>
-public static class OutputNaming
+public static partial class OutputNaming
 {
     private const string OutputExtension = ".mp4";
 
@@ -31,6 +33,12 @@ public static class OutputNaming
     /// </summary>
     public static string TemporaryFileName(string sourcePath) =>
         $"{Path.GetFileNameWithoutExtension(sourcePath)}.{Guid.NewGuid():N}.partial{OutputExtension}";
+
+    /// <summary>
+    /// Whether a file name is one <c>TemporaryFileName</c> gives: anything,
+    /// then a dot and 32 lowercase hex digits, then <c>.partial.mp4</c>.
+    /// </summary>
+    public static bool IsTemporaryFileName(string fileName) => TemporaryFileNamePattern().IsMatch(fileName);
 
     /// <summary>
     /// Moves a finished encode into the output folder under the first free
@@ -62,4 +70,9 @@ public static class OutputNaming
             }
         }
     }
+
+    // Exactly what TemporaryFileName writes, so nothing the app didn't name
+    // itself matches.
+    [GeneratedRegex(@"\.[0-9a-f]{32}\.partial\.mp4\z", RegexOptions.CultureInvariant)]
+    private static partial Regex TemporaryFileNamePattern();
 }

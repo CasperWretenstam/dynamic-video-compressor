@@ -35,6 +35,19 @@ public partial class App : Application
             // The check reports every failure as a status message rather than
             // throwing, so nothing is lost by not awaiting it.
             _ = viewModel.CheckFfmpegAsync();
+
+            // A compression cut short by the app being killed leaves its
+            // unfinished file in the output folder. Only on Windows, which
+            // refuses to delete a file that's still open: that keeps a file
+            // another running copy of the app is compressing to safe. In the
+            // background, since a slow or unplugged drive mustn't hold up the
+            // window, and the sweep never throws.
+            if (OperatingSystem.IsWindows())
+            {
+                var runner = host.Services.GetRequiredService<CompressionRunner>();
+                var outputFolder = host.Services.GetRequiredService<SettingsStore>().Current.ResolvedOutputFolder;
+                _ = Task.Run(() => runner.DeleteLeftoverFiles(outputFolder));
+            }
         }
 
         base.OnFrameworkInitializationCompleted();

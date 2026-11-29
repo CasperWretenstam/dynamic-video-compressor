@@ -209,3 +209,15 @@ internal static class Wait
         }
     }
 }
+
+// A test of something only Windows does, skipped on other systems.
+internal sealed class WindowsFactAttribute : FactAttribute
+{
+    public WindowsFactAttribute()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip = "Windows only.";
+        }
+    }
+}

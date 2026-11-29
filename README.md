@@ -194,7 +194,7 @@ If the folder can't be used when a video's turn comes (its drive is unplugged, o
 
 Each compressed video is an `.mp4` named after its source: `clip.mov` becomes `clip.mp4`, then `clip (1).mp4`, `clip (2).mp4` and so on if that name is taken. Nothing is ever overwritten, and the original video is never changed.
 
-While a video is being compressed, the unfinished output is a `clip.<random letters>.partial.mp4` file in the same folder. It gets its final name once the compression finishes, and is deleted if it fails or is stopped. If the app itself is killed mid-compression (e.g. from Task Manager), ffmpeg may finish on its own and leave the `.partial.mp4` file behind; it's safe to delete.
+While a video is being compressed, the unfinished output is a `clip.<random letters>.partial.mp4` file in the same folder. It gets its final name once the compression finishes, and is deleted if it fails or is stopped. If the app ends abruptly mid-compression (it's ended from Task Manager's **Details** tab, it crashes, or the computer loses power), ffmpeg stops with it, and the next time the app starts it deletes the unfinished file. It only looks in the output folder set at that point, so a file left in a folder you've since moved away from stays behind; it's safe to delete. A copy of the app that's still running keeps its own unfinished file.
 
 ### Settings
 
