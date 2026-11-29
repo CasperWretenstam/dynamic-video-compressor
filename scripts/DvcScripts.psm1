@@ -93,6 +93,11 @@ function New-DvcTestClip {
 
     .PARAMETER NoVideo
         Audio only, so the service should reject it as having no video stream.
+
+    .PARAMETER ProRes
+        Encodes the video as 10-bit 4:2:2 ProRes, as cameras and editing
+        software record it, instead of 8-bit 4:2:0 MPEG-4. Give the path a
+        .mov extension.
     #>
     param(
         [Parameter(Mandatory)][string]$Path,
@@ -102,7 +107,8 @@ function New-DvcTestClip {
         [double]$Fps = 30,
         [switch]$Noisy,
         [switch]$NoAudio,
-        [switch]$NoVideo
+        [switch]$NoVideo,
+        [switch]$ProRes
     )
 
     Assert-DvcCommand -Name ffmpeg -Purpose 'generate test clips'
@@ -121,9 +127,15 @@ function New-DvcTestClip {
     }
     $ffmpegArgs += @('-t', $duration)
 
-    # mpeg4 rather than libx264: built into every ffmpeg build, and the
-    # service re-encodes whatever it's given anyway.
-    if (-not $NoVideo) {
+    # mpeg4 and prores_ks rather than libx264: built into every ffmpeg build,
+    # and the service re-encodes whatever it's given anyway.
+    if ($ProRes -and -not $NoVideo) {
+        $ffmpegArgs += @('-c:v', 'prores_ks', '-profile:v', 'standard', '-pix_fmt', 'yuv422p10le')
+        if ($Noisy) {
+            $ffmpegArgs += @('-vf', 'noise=alls=40:allf=t+u')
+        }
+    }
+    elseif (-not $NoVideo) {
         $ffmpegArgs += @('-c:v', 'mpeg4', '-pix_fmt', 'yuv420p')
         if ($Noisy) {
             $ffmpegArgs += @('-vf', 'noise=alls=40:allf=t+u', '-b:v', '8M')
@@ -148,8 +160,8 @@ function New-DvcTestClip {
 function Get-DvcVideoInfo {
     <#
     .SYNOPSIS
-        Probes a video file with ffprobe: dimensions, framerate, duration and
-        which streams it has.
+        Probes a video file with ffprobe: dimensions, framerate, pixel format,
+        codec profile, duration and which streams it has.
     #>
     param(
         [Parameter(Mandatory)][string]$Path
@@ -157,7 +169,7 @@ function Get-DvcVideoInfo {
 
     Assert-DvcCommand -Name ffprobe -Purpose 'inspect videos'
 
-    $json = & ffprobe -v error -show_entries 'stream=codec_type,width,height,avg_frame_rate:format=duration,size' -of json $Path
+    $json = & ffprobe -v error -show_entries 'stream=codec_type,width,height,avg_frame_rate,pix_fmt,profile:format=duration,size' -of json $Path
     if ($LASTEXITCODE -ne 0) {
         throw "ffprobe could not read $Path (exit code $LASTEXITCODE)."
     }
@@ -177,6 +189,8 @@ function Get-DvcVideoInfo {
         Width           = if ($video) { [int]$video.width } else { $null }
         Height          = if ($video) { [int]$video.height } else { $null }
         Fps             = $fps
+        PixelFormat     = if ($video -and $video.PSObject.Properties['pix_fmt']) { $video.pix_fmt } else { $null }
+        Profile         = if ($video -and $video.PSObject.Properties['profile']) { $video.profile } else { $null }
         DurationSeconds = [double]::Parse($probe.format.duration, $script:Invariant)
         SizeBytes       = [long]$probe.format.size
     }
