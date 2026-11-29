@@ -15,6 +15,8 @@
       - default, TargetSizeBytes, explicit-settings and silent jobs complete
         with the expected output, and a TargetSizeBytes result stays under its
         target
+      - a 10-bit 4:2:2 source comes out as 8-bit 4:2:0 H.264 (High profile),
+        which browsers and phones can play
       - a video-less upload fails with an error message, without stalling the queue
       - jobs finish in the order they were submitted
       - DELETE cancels a queued job and removes finished ones
@@ -139,6 +141,7 @@ function Invoke-SetupChecks {
         Portrait  = New-DvcTestClip -Path (Join-Path $tempDir 'portrait.mp4') -Width 480 -Height 640
         Silent    = New-DvcTestClip -Path (Join-Path $tempDir 'silent.mp4') -NoAudio
         AudioOnly = New-DvcTestClip -Path (Join-Path $tempDir 'audio-only.mp4') -NoVideo
+        ProRes    = New-DvcTestClip -Path (Join-Path $tempDir 'prores.mov') -ProRes
     }
     $textFile = Join-Path $tempDir 'notes.txt'
     Set-Content -LiteralPath $textFile -Value 'Not a video.'
@@ -222,6 +225,18 @@ function Invoke-SetupChecks {
                 param($job, $video)
                 Assert-True (-not $video.HasAudio) 'output has an audio track'
                 "$($video.Width)x$($video.Height), video only"
+            }
+        }
+        [pscustomobject]@{
+            Name     = 'Source in 10-bit 4:2:2 (ProRes)'
+            Clip     = $clips.ProRes
+            Fields   = @{}
+            Expected = 'Completed'
+            Verify   = {
+                param($job, $video)
+                Assert-True ($video.PixelFormat -eq 'yuv420p') "output is $($video.PixelFormat), expected yuv420p"
+                Assert-True ($video.Profile -eq 'High') "output is H.264 $($video.Profile), expected High"
+                "H.264 $($video.Profile), $($video.PixelFormat)"
             }
         }
     )

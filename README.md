@@ -39,7 +39,7 @@ curl http://localhost:5155/health
     "output": { "width": 1080, "height": 1920, "fps": 30 }
   }
   ```
-- `GET /v1/jobs/{id}/result` — once `Completed`, streams the compressed file back.
+- `GET /v1/jobs/{id}/result` — once `Completed`, streams the compressed file back: an MP4 with AAC audio and H.264 video in 8-bit 4:2:0 colour (High profile), so it plays in browsers and on phones whatever the source was recorded in.
 - `DELETE /v1/jobs/{id}` — deletes a job and its files. Call it once you've downloaded the result, since nothing is cleaned up automatically. Deleting a `Queued` job cancels it. A `Processing` job can't be deleted and returns `409 Conflict`; delete it once it has finished. Returns `204 No Content`, or `404` for an unknown ID.
 - `GET /v1/options` — describes every `POST /v1/jobs` parameter: allowed values with descriptions, and the defaults this instance is actually configured with. Build client UIs from this rather than hardcoding the tables below.
 
@@ -151,6 +151,7 @@ The container runs as a non-root user (UID 1654), and `/data` is the only place 
 
 - **No authentication.** This service is designed to run on a trusted internal network, called only by another backend — not to be exposed directly to the internet.
 - **No automatic cleanup.** A job and its compressed file stay until the caller deletes them with `DELETE /v1/jobs/{id}`; there's no expiry. A caller that never deletes its jobs will slowly fill `Storage__OutputDirectory`.
+- **HDR video isn't converted to standard colour.** HDR footage, such as an iPhone's, comes out in 8-bit with its HDR colour information kept. Players that support HDR show it as HDR; others may show its colours flat or washed out.
 - **Single sequential worker.** Jobs are processed one at a time, in submission order. That's by design: a single ffmpeg encode already uses all available CPU cores, so running several at once wouldn't finish them sooner.
 
 ## Desktop app
@@ -193,6 +194,8 @@ Compressed videos go to the folder shown under **Save to** at the top of the set
 If the folder can't be used when a video's turn comes (its drive is unplugged, or you can't save files there), that video fails with a message saying so, and the folder setting is kept. A folder that's been deleted is created again.
 
 Each compressed video is an `.mp4` named after its source: `clip.mov` becomes `clip.mp4`, then `clip (1).mp4`, `clip (2).mp4` and so on if that name is taken. Nothing is ever overwritten, and the original video is never changed.
+
+The compressed video plays in browsers, on phones and in Windows' own players, whatever the source was recorded in, including 10-bit video such as an iPhone's HDR recordings. HDR video isn't converted to standard colour, though: players that support HDR show it as HDR, and others may show its colours flat or washed out.
 
 While a video is being compressed, the unfinished output is a `clip.<random letters>.partial.mp4` file in the same folder. It gets its final name once the compression finishes, and is deleted if it fails or is stopped. If the app ends abruptly mid-compression (it's ended from Task Manager's **Details** tab, it crashes, or the computer loses power), ffmpeg stops with it, and the next time the app starts it deletes the unfinished file. It only looks in the output folder set at that point, so a file left in a folder you've since moved away from stays behind; it's safe to delete. A copy of the app that's still running keeps its own unfinished file.
 

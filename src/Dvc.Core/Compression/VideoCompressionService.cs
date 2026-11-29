@@ -293,13 +293,20 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
             .ProcessAsynchronously();
     }
 
-    // Codec, preset, size and framerate shared by every encode. Framerate is
-    // only forced when it changes, so variable-framerate sources keep their
-    // timing otherwise.
+    // Codec, pixel format, preset, size and framerate shared by every encode.
+    //
+    // The output is always 8-bit 4:2:0. Otherwise ffmpeg keeps the source's
+    // pixel format whenever libx264 can encode it, so a 10-bit, 4:2:2, 4:4:4
+    // or RGB source would give a High 10, High 4:2:2 or High 4:4:4 stream,
+    // which browsers, phones and most players can't decode.
+    //
+    // Framerate is only forced when it changes, so variable-framerate
+    // sources keep their timing otherwise.
     private static FFMpegArgumentOptions ApplyVideoSettings(FFMpegArgumentOptions options, OutputSettings settings)
     {
         options
             .WithVideoCodec(VideoCodec.LibX264)
+            .ForcePixelFormat("yuv420p")
             .WithCustomArgument($"-preset {settings.EncoderPreset}")
             .Resize(settings.Width, settings.Height);
 
