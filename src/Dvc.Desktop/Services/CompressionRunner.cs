@@ -59,11 +59,15 @@ public sealed class CompressionRunner(IVideoCompressionService compressionServic
         var output = CompressionPlanner.PlanOutput(request, source.Info);
         var plan = CompressionPlanner.PlanEncode(request, source.Info, output);
 
-        var temporaryPath = CreateTemporaryFile(outputFolder, inputPath);
+        var temporaryFile = CreateTemporaryFile(outputFolder, inputPath);
+        var temporaryPath = temporaryFile.Name;
 
         try
         {
             var result = await compressionService.EncodeAsync(plan, temporaryPath, progress, cancellationToken);
+
+            // Lets go of the file so it can be moved.
+            temporaryFile.Dispose();
             var outputPath = OutputNaming.MoveToFreeName(temporaryPath, outputFolder, inputPath);
 
             logger.LogInformation("Compressed {InputPath} to {OutputPath}", inputPath, outputPath);
@@ -72,16 +76,77 @@ public sealed class CompressionRunner(IVideoCompressionService compressionServic
         catch
         {
             // Whatever ffmpeg wrote before stopping is incomplete.
+            temporaryFile.Dispose();
             await TryDeleteAsync(temporaryPath);
             throw;
         }
     }
 
+    /// <summary>
+    /// Deletes the temporary files (named by
+    /// <c>OutputNaming.TemporaryFileName</c>) left in a folder by compressions
+    /// that never finished, because the app was killed or the computer shut
+    /// down mid-encode. A file still open is skipped, since another copy of
+    /// the app may be compressing to it. Never throws: a folder that doesn't
+    /// exist or can't be read is left alone, and a failure is only logged.
+    /// </summary>
+    /// <returns>How many files were deleted.</returns>
+    /// <remarks>
+    /// Telling a file in use apart relies on Windows refusing to delete a
+    /// file that's still open. Elsewhere, a running compression's file would
+    /// be deleted too.
+    /// </remarks>
+    public int DeleteLeftoverFiles(string folder)
+    {
+        string[] paths;
+        try
+        {
+            paths = Directory.GetFiles(folder, "*.partial.mp4");
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // Nothing has been saved there yet.
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Could not look for unfinished outputs in {Folder}", folder);
+            return 0;
+        }
+
+        var deleted = 0;
+        foreach (var path in paths.Where(path => OutputNaming.IsTemporaryFileName(Path.GetFileName(path))))
+        {
+            try
+            {
+                File.Delete(path);
+                deleted++;
+                logger.LogInformation("Deleted {Path}, left by a compression that never finished", path);
+            }
+            catch (IOException ex)
+            {
+                // Still open, most likely by another copy of the app that's
+                // compressing to it.
+                logger.LogInformation(ex, "Left {Path} alone, since it's in use", path);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                logger.LogWarning(ex, "Could not delete the unfinished output {Path}", path);
+            }
+        }
+
+        return deleted;
+    }
+
     // Creates the output folder if needed, and the empty file the encode is
-    // written to. Creating the file up front means a folder that can't be
-    // written to fails here, with a reason the user can act on, rather than
-    // as ffmpeg's raw output; ffmpeg then overwrites the file.
-    private static string CreateTemporaryFile(string outputFolder, string inputPath)
+    // written to, returned open. Creating the file up front means a folder
+    // that can't be written to fails here, with a reason the user can act on,
+    // rather than as ffmpeg's raw output. It's held open until the encode is
+    // done, sharing reading and writing but not deleting: ffmpeg can still
+    // overwrite it, but another copy of the app clearing out leftover files
+    // (DeleteLeftoverFiles) can't delete it, even while ffmpeg doesn't have
+    // it open, such as during the first of two passes.
+    private static FileStream CreateTemporaryFile(string outputFolder, string inputPath)
     {
         try
         {
@@ -97,7 +162,9 @@ public sealed class CompressionRunner(IVideoCompressionService compressionServic
         var temporaryPath = Path.Combine(outputFolder, OutputNaming.TemporaryFileName(inputPath));
         try
         {
-            File.Create(temporaryPath).Dispose();
+            // Read access is enough to hold it, and it doesn't stand in the
+            // way of a writer that only shares reading.
+            return new FileStream(temporaryPath, FileMode.OpenOrCreate, FileAccess.Read, FileShare.ReadWrite);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -105,8 +172,6 @@ public sealed class CompressionRunner(IVideoCompressionService compressionServic
                 $"The video couldn't be saved to the output folder {outputFolder}. Check that you can save files " +
                 "there, or choose another output folder in the settings.", ex);
         }
-
-        return temporaryPath;
     }
 
     // The file picker filters by extension, but a name can still be typed

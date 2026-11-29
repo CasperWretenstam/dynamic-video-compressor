@@ -34,6 +34,28 @@ public class OutputNamingTests
         Assert.NotEqual(first, second);
     }
 
+    [Theory]
+    [InlineData("Videos/clip.mov")]
+    [InlineData("Videos/my.holiday.clip.mkv")]
+    [InlineData("Videos/.mov")]
+    public void IsTemporaryFileName_RecognisesTemporaryNames(string sourcePath)
+    {
+        Assert.True(OutputNaming.IsTemporaryFileName(OutputNaming.TemporaryFileName(sourcePath)));
+    }
+
+    [Theory]
+    [InlineData("clip.mp4")]
+    [InlineData("clip (1).mp4")]
+    [InlineData("clip.partial.mp4")]
+    [InlineData("clip.0123456789abcdef0123456789abcdef.mp4")]
+    [InlineData("clip.0123456789ABCDEF0123456789ABCDEF.partial.mp4")]
+    [InlineData("clip.0123456789abcdef0123456789abcde.partial.mp4")]
+    [InlineData("clip.0123456789abcdef0123456789abcdef.partial.mp4.txt")]
+    public void IsTemporaryFileName_RejectsOtherNames(string fileName)
+    {
+        Assert.False(OutputNaming.IsTemporaryFileName(fileName));
+    }
+
     [Fact]
     public void MoveToFreeName_UsesThePlainNameWhenFree()
     {
