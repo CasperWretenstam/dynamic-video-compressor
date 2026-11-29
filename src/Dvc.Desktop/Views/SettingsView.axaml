@@ -15,6 +15,26 @@
             </StackPanel>
 
             <StackPanel Spacing="4">
+                <TextBlock Classes="title" Text="Save to" />
+                <SelectableTextBlock Text="{Binding OutputFolder}" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}" Margin="0,4,0,0">
+                    <Button Content="Change…"
+                            ToolTip.Tip="Choose another folder"
+                            Command="{Binding ChangeOutputFolderCommand}" />
+                    <Button Content="Open"
+                            ToolTip.Tip="Open this folder"
+                            Command="{Binding OpenOutputFolderCommand}" />
+                    <Button Content="Use default"
+                            ToolTip.Tip="Save to the Dynamic Video Compressor folder in your Videos folder"
+                            Command="{Binding ResetOutputFolderCommand}" />
+                </StackPanel>
+                <TextBlock Classes="danger"
+                           Text="{Binding OutputFolderMessage}"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding OutputFolderMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
                 <TextBlock Classes="title" Text="Quality" />
                 <ComboBox HorizontalAlignment="Stretch"
                           ItemsSource="{Binding QualityOptions}"

@@ -5,16 +5,22 @@ using Dvc.Core.Definitions;
 namespace Dvc.Desktop.Services;
 
 /// <summary>
-/// The compression settings the user chose, applied to every video in the
-/// queue as it starts. The defaults match the HTTP service's default
-/// settings: the Balanced quality tier, the source's resolution and
-/// framerate capped at a 1080-pixel short side and 30fps, and the slow
-/// encoder preset.
+/// The settings the user chose for compressing videos, applied to every
+/// video in the queue as it starts: how each is encoded, and where it's
+/// saved. The encoding defaults match the HTTP service's default settings:
+/// the Balanced quality tier, the source's resolution and framerate capped
+/// at a 1080-pixel short side and 30fps, and the slow encoder preset.
 /// </summary>
 public sealed record CompressionSettings
 {
     /// <summary>The settings a first run uses, and what Reset to defaults restores.</summary>
     public static CompressionSettings Default { get; } = new();
+
+    /// <summary>
+    /// The folder compressed videos go to unless the user chooses another:
+    /// <c>Dynamic Video Compressor</c> in the user's Videos folder.
+    /// </summary>
+    public static string DefaultOutputFolder { get; } = Path.Combine(VideosFolder(), "Dynamic Video Compressor");
 
     /// <summary>The short sides, in pixels, the resolution can be capped at, largest first.</summary>
     public static IReadOnlyList<int> ShortSideCaps { get; } =
@@ -79,6 +85,19 @@ public sealed record CompressionSettings
     [JsonIgnore]
     public long TargetSizeBytes => (long)Math.Round(TargetSizeMb * BytesPerMb);
 
+    /// <summary>
+    /// The folder the user chose to save compressed videos in, as a full
+    /// path. Null uses the default folder (<c>DefaultOutputFolder</c>).
+    /// </summary>
+    public string? OutputFolder { get; init; }
+
+    /// <summary>
+    /// Where compressed videos are saved: the folder the user chose
+    /// (<c>OutputFolder</c>), or the default folder if they haven't chosen one.
+    /// </summary>
+    [JsonIgnore]
+    public string ResolvedOutputFolder => OutputFolder ?? DefaultOutputFolder;
+
     /// <summary>The compression request for the video at <c>inputPath</c>, with these settings filled in.</summary>
     public CompressionRequest CreateRequest(string inputPath) => new()
     {
@@ -101,4 +120,21 @@ public sealed record CompressionSettings
 
     /// <summary>Whether <c>value</c> is a file size, in MB, an encode can aim for.</summary>
     public static bool IsValidTargetSizeMb(decimal value) => value is >= MinTargetSizeMb and <= MaxTargetSizeMb;
+
+    /// <summary>
+    /// Whether <c>value</c> can be an output folder: a full path, or null for
+    /// the default folder. Whether the folder exists isn't checked, since a
+    /// drive that's unplugged now may be back later.
+    /// </summary>
+    public static bool IsValidOutputFolder(string? value) => value is null || Path.IsPathFullyQualified(value);
+
+    // MyVideos is empty on systems without a known Videos folder, such as a
+    // Linux desktop without XDG user directories.
+    private static string VideosFolder()
+    {
+        var videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        return videos.Length > 0
+            ? videos
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Videos");
+    }
 }

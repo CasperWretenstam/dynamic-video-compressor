@@ -6,13 +6,17 @@ namespace Dvc.Desktop.Tests;
 public class SettingsViewModelTests : IDisposable
 {
     private readonly TempFolder _folder = new();
+    private readonly FakeFolderPicker _folderPicker = new();
+    private readonly FakeFileManager _fileManager = new();
 
     public void Dispose() => _folder.Dispose();
+
+    private SettingsViewModel CreateViewModel(SettingsStore store) => new(store, _folderPicker, _fileManager);
 
     [Fact]
     public void OffersEachChoiceWithReadableLabels()
     {
-        var viewModel = new SettingsViewModel(TestSettings.Store(_folder));
+        var viewModel = CreateViewModel(TestSettings.Store(_folder));
 
         Assert.Equal(["Smaller size", "Balanced", "Higher quality"], viewModel.QualityOptions.Select(option => option.Label));
         Assert.Equal(
@@ -38,9 +42,10 @@ public class SettingsViewModelTests : IDisposable
             EncoderPreset = "medium",
             AimForFileSize = true,
             TargetSizeMb = 50,
+            OutputFolder = _folder.Path,
         });
 
-        var viewModel = new SettingsViewModel(store);
+        var viewModel = CreateViewModel(store);
 
         Assert.Equal("SmallerSize", viewModel.SelectedQuality?.Value);
         Assert.Equal("Original", viewModel.SelectedResolution?.Label);
@@ -49,13 +54,14 @@ public class SettingsViewModelTests : IDisposable
         Assert.True(viewModel.AimForFileSize);
         Assert.False(viewModel.IsQualityEnabled);
         Assert.Equal(50, viewModel.TargetSizeMb);
+        Assert.Equal(_folder.Path, viewModel.OutputFolder);
     }
 
     [Fact]
     public void ChangingAChoice_SavesItStraightAway()
     {
         var store = TestSettings.Store(_folder);
-        var viewModel = new SettingsViewModel(store);
+        var viewModel = CreateViewModel(store);
 
         viewModel.SelectedQuality = viewModel.QualityOptions.Single(option => option.Value == "HigherQuality");
         viewModel.SelectedResolution = viewModel.ResolutionOptions.Single(option => option.Value == 720);
@@ -77,7 +83,7 @@ public class SettingsViewModelTests : IDisposable
     public void AimingForAFileSize_SavesTheSizeAndDisablesTheQualityChoice()
     {
         var store = TestSettings.Store(_folder);
-        var viewModel = new SettingsViewModel(store);
+        var viewModel = CreateViewModel(store);
 
         viewModel.AimForFileSize = true;
         viewModel.TargetSizeMb = 9.5m;
@@ -94,7 +100,8 @@ public class SettingsViewModelTests : IDisposable
     public void AnEmptyOrInvalidFileSize_KeepsTheLastValidOne(int? size)
     {
         var store = TestSettings.Store(_folder);
-        var viewModel = new SettingsViewModel(store) { TargetSizeMb = 40 };
+        var viewModel = CreateViewModel(store);
+        viewModel.TargetSizeMb = 40;
 
         viewModel.TargetSizeMb = size;
 
@@ -105,7 +112,7 @@ public class SettingsViewModelTests : IDisposable
     public void ResetToDefaults_RestoresAndSavesTheDefaults()
     {
         var store = TestSettings.Store(_folder);
-        var viewModel = new SettingsViewModel(store);
+        var viewModel = CreateViewModel(store);
         Assert.False(viewModel.ResetToDefaultsCommand.CanExecute(null));
 
         viewModel.SelectedPreset = viewModel.PresetOptions.Single(option => option.Value == "ultrafast");
@@ -119,5 +126,138 @@ public class SettingsViewModelTests : IDisposable
         Assert.Equal("slow", viewModel.SelectedPreset?.Value);
         Assert.False(viewModel.AimForFileSize);
         Assert.False(viewModel.ResetToDefaultsCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void ResetToDefaults_AlsoGoesBackToTheDefaultOutputFolder()
+    {
+        var store = TestSettings.Store(_folder);
+        store.Update(TestSettings.SavingTo(_folder.Path));
+        var viewModel = CreateViewModel(store);
+
+        viewModel.ResetToDefaultsCommand.Execute(null);
+
+        Assert.Null(store.Current.OutputFolder);
+        Assert.Equal(CompressionSettings.DefaultOutputFolder, viewModel.OutputFolder);
+    }
+
+    [Fact]
+    public void TheOutputFolder_StartsAtTheDefault()
+    {
+        var viewModel = CreateViewModel(TestSettings.Store(_folder));
+
+        Assert.Equal(CompressionSettings.DefaultOutputFolder, viewModel.OutputFolder);
+        Assert.False(viewModel.ResetOutputFolderCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task ChangeOutputFolder_SavesTheChosenFolder()
+    {
+        var store = TestSettings.Store(_folder);
+        var viewModel = CreateViewModel(store);
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        var chosen = Path.Combine(_folder.Path, "Compressed");
+        _folderPicker.Folder = chosen;
+
+        await viewModel.ChangeOutputFolderCommand.ExecuteAsync(null);
+
+        Assert.Equal(CompressionSettings.DefaultOutputFolder, _folderPicker.StartFolder);
+        Assert.Equal(chosen, store.Current.OutputFolder);
+        Assert.Equal(chosen, TestSettings.Store(_folder).Current.OutputFolder);
+        Assert.Equal(chosen, viewModel.OutputFolder);
+        Assert.Contains(nameof(SettingsViewModel.OutputFolder), changed);
+        Assert.True(viewModel.ResetOutputFolderCommand.CanExecute(null));
+        Assert.True(viewModel.ResetToDefaultsCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task ChangeOutputFolder_WhenCancelled_KeepsTheFolder()
+    {
+        var store = TestSettings.Store(_folder);
+        store.Update(TestSettings.SavingTo(_folder.Path));
+        var viewModel = CreateViewModel(store);
+
+        await viewModel.ChangeOutputFolderCommand.ExecuteAsync(null);
+
+        Assert.Equal(_folder.Path, store.Current.OutputFolder);
+        Assert.Equal(_folder.Path, _folderPicker.StartFolder);
+    }
+
+    [Fact]
+    public async Task ChangeOutputFolder_ToTheDefaultFolder_StoresItAsTheDefault()
+    {
+        var store = TestSettings.Store(_folder);
+        store.Update(TestSettings.SavingTo(_folder.Path));
+        var viewModel = CreateViewModel(store);
+        _folderPicker.Folder = CompressionSettings.DefaultOutputFolder + Path.DirectorySeparatorChar;
+
+        await viewModel.ChangeOutputFolderCommand.ExecuteAsync(null);
+
+        Assert.Null(store.Current.OutputFolder);
+        Assert.False(viewModel.ResetOutputFolderCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void ResetOutputFolder_GoesBackToTheDefaultAndKeepsTheOtherSettings()
+    {
+        var store = TestSettings.Store(_folder);
+        store.Update(TestSettings.SavingTo(_folder.Path) with { EncoderPreset = "fast" });
+        var viewModel = CreateViewModel(store);
+
+        viewModel.ResetOutputFolderCommand.Execute(null);
+
+        Assert.Equal(CompressionSettings.Default with { EncoderPreset = "fast" }, store.Current);
+        Assert.Equal(CompressionSettings.DefaultOutputFolder, viewModel.OutputFolder);
+        Assert.False(viewModel.ResetOutputFolderCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task OpenOutputFolder_CreatesTheFolderIfNeededAndOpensIt()
+    {
+        var folder = Path.Combine(_folder.Path, "Not yet created");
+        var store = TestSettings.Store(_folder);
+        store.Update(TestSettings.SavingTo(folder));
+        var viewModel = CreateViewModel(store);
+
+        await viewModel.OpenOutputFolderCommand.ExecuteAsync(null);
+
+        Assert.True(Directory.Exists(folder));
+        Assert.Equal([folder], _fileManager.OpenedFolders);
+        Assert.Null(viewModel.OutputFolderMessage);
+    }
+
+    [Fact]
+    public async Task OpenOutputFolder_ThatCantBeCreated_SaysSo()
+    {
+        var folder = Path.Combine(_folder.File("blocker"), "Output");
+        var store = TestSettings.Store(_folder);
+        store.Update(TestSettings.SavingTo(folder));
+        var viewModel = CreateViewModel(store);
+
+        await viewModel.OpenOutputFolderCommand.ExecuteAsync(null);
+
+        Assert.Empty(_fileManager.OpenedFolders);
+        Assert.Equal(
+            "The folder doesn't exist and couldn't be created. Check that its drive is connected.",
+            viewModel.OutputFolderMessage);
+
+        // Choosing another folder clears the message.
+        _folderPicker.Folder = _folder.Path;
+        await viewModel.ChangeOutputFolderCommand.ExecuteAsync(null);
+        Assert.Null(viewModel.OutputFolderMessage);
+    }
+
+    [Fact]
+    public async Task OpenOutputFolder_WhenTheFileManagerCantOpen_SaysSo()
+    {
+        var store = TestSettings.Store(_folder);
+        store.Update(TestSettings.SavingTo(_folder.Path));
+        var viewModel = CreateViewModel(store);
+        _fileManager.Fails = true;
+
+        await viewModel.OpenOutputFolderCommand.ExecuteAsync(null);
+
+        Assert.Equal("The folder couldn't be opened.", viewModel.OutputFolderMessage);
     }
 }

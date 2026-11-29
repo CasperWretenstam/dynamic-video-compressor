@@ -40,6 +40,7 @@ public class SettingsStoreTests : IDisposable
             EncoderPreset = "veryfast",
             AimForFileSize = true,
             TargetSizeMb = 9.5m,
+            OutputFolder = _folder.Path,
         };
 
         CreateStore().Update(settings);
@@ -56,6 +57,8 @@ public class SettingsStoreTests : IDisposable
         var json = File.ReadAllText(FilePath);
         Assert.Contains("\"quality\": \"Balanced\"", json);
         Assert.Contains("\"maxShortSide\": null", json);
+        Assert.Contains("\"outputFolder\": null", json);
+        Assert.DoesNotContain("resolvedOutputFolder", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("targetSizeBytes", json, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -138,5 +141,29 @@ public class SettingsStoreTests : IDisposable
 
         Assert.Equal("SmallerSize", settings.Quality);
         Assert.Equal("veryslow", settings.EncoderPreset);
+    }
+
+    [Theory]
+    [InlineData("\"Compressed\"")]
+    [InlineData("42")]
+    [InlineData("\"\"")]
+    public void AnOutputFolderThatIsntAFullPath_GetsTheDefault(string value)
+    {
+        WriteFile($$"""{ "outputFolder": {{value}}, "encoderPreset": "fast" }""");
+
+        var settings = CreateStore().Current;
+
+        Assert.Null(settings.OutputFolder);
+        Assert.Equal("fast", settings.EncoderPreset);
+    }
+
+    [Fact]
+    public void AnOutputFolderThatNoLongerExists_IsKept()
+    {
+        // As for a drive that's unplugged for now.
+        var folder = Path.Combine(_folder.Path, "Gone");
+        CreateStore().Update(TestSettings.SavingTo(folder));
+
+        Assert.Equal(folder, CreateStore().Current.OutputFolder);
     }
 }

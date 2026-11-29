@@ -72,6 +72,10 @@
                                             Orientation="Horizontal"
                                             Spacing="{StaticResource ControlSpacing}"
                                             VerticalAlignment="Center">
+                                    <Button Content="Show in folder"
+                                            IsVisible="{Binding IsDone}"
+                                            Command="{Binding #QueueList.((vm:QueueViewModel)DataContext).ShowInFolderCommand}"
+                                            CommandParameter="{Binding}" />
                                     <Button Content="Retry"
                                             IsVisible="{Binding IsFailed}"
                                             Command="{Binding #QueueList.((vm:QueueViewModel)DataContext).RetryCommand}"

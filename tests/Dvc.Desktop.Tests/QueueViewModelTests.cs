@@ -11,9 +11,14 @@ public class QueueViewModelTests : IDisposable
     private readonly TempFolder _output = new();
     private readonly TempFolder _settingsFolder = new();
     private readonly FakeCompressionService _compressionService = new();
+    private readonly FakeFileManager _fileManager = new();
     private readonly SettingsStore _settings;
 
-    public QueueViewModelTests() => _settings = TestSettings.Store(_settingsFolder);
+    public QueueViewModelTests()
+    {
+        _settings = TestSettings.Store(_settingsFolder);
+        _settings.Update(TestSettings.SavingTo(_output.Path));
+    }
 
     public void Dispose()
     {
@@ -24,7 +29,8 @@ public class QueueViewModelTests : IDisposable
 
     private QueueViewModel CreateQueue(bool ffmpegReady = true, params string[] pickedPaths) => new(
         new FakeFilePicker(pickedPaths),
-        new CompressionRunner(_compressionService, NullLogger<CompressionRunner>.Instance, _output.Path),
+        _fileManager,
+        new CompressionRunner(_compressionService, NullLogger<CompressionRunner>.Instance),
         _settings,
         NullLogger<QueueViewModel>.Instance)
     {
@@ -545,6 +551,105 @@ public class QueueViewModelTests : IDisposable
         var plans = _compressionService.EncodedPlans;
         Assert.Equal(("slow", 1080), (plans[0].Output.EncoderPreset, plans[0].Output.Height));
         Assert.Equal(("veryfast", 720), (plans[1].Output.EncoderPreset, plans[1].Output.Height));
+    }
+
+    [Fact]
+    public async Task Settings_ChangedWhileTheStartedVideoWaitsForItsProbe_DontApplyToIt()
+    {
+        using var otherFolder = new TempFolder();
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+        _compressionService.HoldProbes = true;
+
+        AddAndStart(queue, clip);
+        _settings.Update(_settings.Current with { EncoderPreset = "veryfast", OutputFolder = otherFolder.Path });
+        _compressionService.ReleaseProbe();
+        await Wait.UntilAsync(() => Item(queue, clip).Status == QueueItemStatus.Done);
+        await queue.WhenIdleAsync();
+
+        Assert.Equal("slow", _compressionService.EncodedPlans.Single().Output.EncoderPreset);
+        Assert.Equal(["clip.mp4"], _output.FileNames());
+    }
+
+    [Fact]
+    public async Task TheOutputFolder_IsReadAsEachVideoStarts()
+    {
+        using var otherFolder = new TempFolder();
+        var queue = CreateQueue();
+        _compressionService.HoldEncodes = true;
+
+        AddAndStart(queue, _sources.File("first.mov"), _sources.File("second.mov"));
+        _settings.Update(_settings.Current with { OutputFolder = otherFolder.Path });
+        _compressionService.ReleaseEncode();
+        _compressionService.ReleaseEncode();
+        await Wait.UntilAsync(() => queue.Items.All(item => item.Status == QueueItemStatus.Done));
+        await queue.WhenIdleAsync();
+
+        Assert.Equal(["first.mp4"], _output.FileNames());
+        Assert.Equal(["second.mp4"], otherFolder.FileNames());
+    }
+
+    [Fact]
+    public async Task AnOutputFolderThatCantBeCreated_FailsTheVideoWithTheReason()
+    {
+        var clip = _sources.File("clip.mov");
+        var folder = Path.Combine(_output.File("blocker"), "Output");
+        var queue = CreateQueue();
+        _settings.Update(_settings.Current with { OutputFolder = folder });
+
+        AddAndStart(queue, clip);
+        await queue.WhenIdleAsync();
+
+        Assert.Equal(QueueItemStatus.Failed, Item(queue, clip).Status);
+        Assert.StartsWith($"The output folder {folder} couldn't be created.", Item(queue, clip).Details);
+    }
+
+    [Fact]
+    public async Task ShowInFolder_ShowsTheCompressedVideo()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+
+        AddAndStart(queue, clip);
+        await queue.WhenIdleAsync();
+        var item = Item(queue, clip);
+        await queue.ShowInFolderCommand.ExecuteAsync(item);
+
+        var outputPath = Path.Combine(_output.Path, "clip.mp4");
+        Assert.Equal(outputPath, item.OutputPath);
+        Assert.Equal([outputPath], _fileManager.ShownFiles);
+        Assert.Null(queue.Notice);
+    }
+
+    [Fact]
+    public async Task ShowInFolder_AfterTheVideoWasMoved_SaysSo()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+
+        AddAndStart(queue, clip);
+        await queue.WhenIdleAsync();
+        var item = Item(queue, clip);
+        File.Delete(item.OutputPath!);
+        await queue.ShowInFolderCommand.ExecuteAsync(item);
+
+        Assert.Empty(_fileManager.ShownFiles);
+        Assert.Equal(
+            $"clip.mp4 is no longer in {_output.Path}. It may have been moved, renamed or deleted.", queue.Notice);
+    }
+
+    [Fact]
+    public async Task ShowInFolder_WhenTheFileManagerCantOpen_SaysSo()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+        _fileManager.Fails = true;
+
+        AddAndStart(queue, clip);
+        await queue.WhenIdleAsync();
+        await queue.ShowInFolderCommand.ExecuteAsync(Item(queue, clip));
+
+        Assert.Equal("The folder holding clip.mp4 couldn't be opened.", queue.Notice);
     }
 
     [Fact]

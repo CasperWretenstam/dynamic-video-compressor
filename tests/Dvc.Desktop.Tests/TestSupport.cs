@@ -141,12 +141,54 @@ internal sealed class FakeFilePicker(params string[] paths) : IVideoFilePicker
     public Task<IReadOnlyList<string>> PickVideosAsync() => Task.FromResult<IReadOnlyList<string>>(paths);
 }
 
+// Returns a fixed folder, or none as if the user cancelled the picker.
+internal sealed class FakeFolderPicker(string? folder = null) : IFolderPicker
+{
+    public string? Folder { get; set; } = folder;
+
+    // The folder the picker was last asked to open in.
+    public string? StartFolder { get; private set; }
+
+    public Task<string?> PickFolderAsync(string title, string? startFolder)
+    {
+        StartFolder = startFolder;
+        return Task.FromResult(Folder);
+    }
+}
+
+// Records what it was asked to show or open, and reports success unless
+// told to fail.
+internal sealed class FakeFileManager : IFileManager
+{
+    public List<string> ShownFiles { get; } = [];
+
+    public List<string> OpenedFolders { get; } = [];
+
+    public bool Fails { get; set; }
+
+    public Task<bool> ShowFileAsync(string path)
+    {
+        ShownFiles.Add(path);
+        return Task.FromResult(!Fails);
+    }
+
+    public Task<bool> OpenFolderAsync(string folder)
+    {
+        OpenedFolders.Add(folder);
+        return Task.FromResult(!Fails);
+    }
+}
+
 // A settings store over a file in a temporary folder, starting from the
 // defaults unless the file already holds settings.
 internal static class TestSettings
 {
     public static SettingsStore Store(TempFolder folder) =>
         new(NullLogger<SettingsStore>.Instance, System.IO.Path.Combine(folder.Path, "settings.json"));
+
+    // Settings saving to the given folder, and otherwise the defaults.
+    public static CompressionSettings SavingTo(string outputFolder) =>
+        CompressionSettings.Default with { OutputFolder = outputFolder };
 }
 
 internal static class Wait

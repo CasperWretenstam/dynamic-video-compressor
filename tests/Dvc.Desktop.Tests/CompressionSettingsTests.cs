@@ -90,4 +90,33 @@ public class CompressionSettingsTests
         Assert.Equal([2160, 1440, 1080, 720, 480, 360], CompressionSettings.ShortSideCaps);
         Assert.Equal([60.0, 30.0, 24.0], CompressionSettings.FpsCaps);
     }
+
+    [Fact]
+    public void TheOutputFolder_DefaultsToAFolderInVideos()
+    {
+        var defaultFolder = CompressionSettings.DefaultOutputFolder;
+
+        Assert.Null(CompressionSettings.Default.OutputFolder);
+        Assert.Equal(defaultFolder, CompressionSettings.Default.ResolvedOutputFolder);
+        Assert.Equal("Dynamic Video Compressor", Path.GetFileName(defaultFolder));
+        Assert.True(Path.IsPathFullyQualified(defaultFolder));
+    }
+
+    [Fact]
+    public void AChosenOutputFolder_IsTheOneUsed()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "Compressed");
+
+        Assert.Equal(folder, (CompressionSettings.Default with { OutputFolder = folder }).ResolvedOutputFolder);
+    }
+
+    [Theory]
+    [InlineData("Compressed", false)]
+    [InlineData("", false)]
+    [InlineData(null, true)]
+    public void IsValidOutputFolder_AcceptsOnlyFullPathsOrTheDefault(string? folder, bool expected)
+    {
+        Assert.Equal(expected, CompressionSettings.IsValidOutputFolder(folder));
+        Assert.True(CompressionSettings.IsValidOutputFolder(Path.GetTempPath()));
+    }
 }

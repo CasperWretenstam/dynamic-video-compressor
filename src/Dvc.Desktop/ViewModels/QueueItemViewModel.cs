@@ -68,6 +68,10 @@ public partial class QueueItemViewModel(string inputPath) : ObservableObject
     [ObservableProperty]
     public partial string? SizeChange { get; set; }
 
+    /// <summary>Where the compressed video was saved. Null until the video is done.</summary>
+    [ObservableProperty]
+    public partial string? OutputPath { get; set; }
+
     /// <summary>
     /// What the user should know about the outcome: where a compressed video
     /// was saved and any warnings, or why it failed. Null while there's
