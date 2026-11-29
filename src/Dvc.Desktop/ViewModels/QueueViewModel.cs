@@ -11,8 +11,9 @@ namespace Dvc.Desktop.ViewModels;
 
 /// <summary>
 /// The compression queue: the videos the user added, compressed one at a
-/// time in order, with pausing, stopping, removing and retrying. It lives in
-/// memory only, so it's gone when the app closes.
+/// time in order once the user clicks Start, with pausing, stopping,
+/// removing and retrying. It lives in memory only, so it's gone when the app
+/// closes.
 /// </summary>
 public partial class QueueViewModel : ObservableObject
 {
@@ -38,13 +39,17 @@ public partial class QueueViewModel : ObservableObject
     // The loop working through the queue, and the video it's compressing.
     // Only touched on the UI thread.
     private Task _processing = Task.CompletedTask;
-    private bool _isProcessing;
     private Task _currentCompression = Task.CompletedTask;
     private CancellationTokenSource? _currentCancellation;
 
     // Set when the current video's compression is cancelled to remove it,
     // rather than to put it back in the queue.
     private bool _removeCurrentWhenStopped;
+
+    // Set when a pause or stop ended the run with videos still waiting, so
+    // the status bar says "Paused" rather than asking for Start as if the
+    // queue were new. Cleared by Start, or once nothing is waiting.
+    private bool _wasPaused;
 
     public QueueViewModel(
         IVideoFilePicker filePicker, CompressionRunner compressionRunner, SettingsStore settingsStore,
@@ -65,17 +70,27 @@ public partial class QueueViewModel : ObservableObject
     /// and the queue only runs, once it has.
     /// </summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddVideosCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddVideosCommand), nameof(StartCommand))]
     public partial bool IsFfmpegReady { get; set; }
 
     /// <summary>
-    /// Whether the queue is paused: the current video, if any, finishes, but
-    /// no new one starts until the queue is resumed.
+    /// Whether the queue is working through its waiting videos: true from
+    /// Start (<c>StartCommand</c>) until no video is left waiting, or a pause
+    /// or stop takes effect. Videos added while it's running join the run;
+    /// otherwise they wait for Start.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(PauseCommand))]
+    public partial bool IsRunning { get; set; }
+
+    /// <summary>
+    /// Whether the queue will stop once the current video finishes, after
+    /// Pause (<c>PauseCommand</c>). Only true while the queue is running.
     /// </summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PauseCommand), nameof(ResumeCommand))]
     [NotifyPropertyChangedFor(nameof(Summary))]
-    public partial bool IsPaused { get; set; }
+    public partial bool IsPausing { get; set; }
 
     /// <summary>The video being compressed now, or null if none is.</summary>
     [ObservableProperty]
@@ -107,7 +122,7 @@ public partial class QueueViewModel : ObservableObject
         {
             if (Items.Count == 0)
             {
-                return "Add videos to start compressing.";
+                return "Add videos, then click Start to compress them.";
             }
 
             var done = Items.Count(item => item.Status == QueueItemStatus.Done);
@@ -116,15 +131,23 @@ public partial class QueueViewModel : ObservableObject
 
             if (CurrentItem is { } current)
             {
-                return $"Compressing {current.FileName} · {counts}{(IsPaused ? " · Pausing after this video" : "")}";
+                return $"Compressing {current.FileName} · {counts}{(IsPausing ? " · Pausing after this video" : "")}";
             }
 
-            if (CountWaiting() == 0)
+            var waiting = CountWaiting();
+            if (waiting == 0)
             {
                 return $"Queue finished · {counts}";
             }
 
-            return IsPaused ? $"Paused · {counts}" : counts;
+            if (_wasPaused)
+            {
+                return $"Paused · {counts}";
+            }
+
+            // The counts only add something once a video has finished.
+            var ready = $"Click Start to compress {(waiting == 1 ? "1 video" : $"{waiting} videos")}";
+            return done + failed > 0 ? $"{ready} · {counts}" : ready;
         }
     }
 
@@ -152,8 +175,9 @@ public partial class QueueViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Adds the videos at <c>paths</c> to the end of the queue, and starts it
-    /// if it's idle and not paused. Skips, and names in the notice
+    /// Adds the videos at <c>paths</c> to the end of the queue. They're
+    /// compressed in turn if the queue is running, and otherwise wait for
+    /// Start (<c>StartCommand</c>). Skips, and names in the notice
     /// (<c>Notice</c>), anything that isn't a supported video file and any
     /// video already waiting or being compressed. Each added video is probed
     /// in the background, and marked failed straight away if it can't be
@@ -194,18 +218,21 @@ public partial class QueueViewModel : ObservableObject
             1 => $"Skipped {skipped[0]}.",
             _ => $"Skipped {skipped.Count} files: {string.Join(", ", skipped)}.",
         };
-
-        StartProcessing();
     }
 
     /// <summary>
-    /// Pauses the queue and stops the current video's compression straight
-    /// away, putting that video back at the front of the queue. Completes
-    /// once ffmpeg has stopped and the unfinished output is deleted.
+    /// Stops the current video's compression straight away, putting that
+    /// video back at the front of the queue, and stops the queue running.
+    /// Completes once ffmpeg has stopped and the unfinished output is
+    /// deleted.
     /// </summary>
     public async Task StopAsync()
     {
-        IsPaused = true;
+        // Ends the run once the cancelled compression returns.
+        if (IsRunning)
+        {
+            IsPausing = true;
+        }
 
         if (_currentCancellation is { } cancellation)
         {
@@ -217,8 +244,8 @@ public partial class QueueViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Completes once the queue has stopped working: every video is done or
-    /// failed, or it's paused and the current video has finished.
+    /// Completes once the queue has stopped running: no video is left
+    /// waiting, or a pause or stop has taken effect.
     /// </summary>
     public Task WhenIdleAsync() => _processing;
 
@@ -236,19 +263,29 @@ public partial class QueueViewModel : ObservableObject
         }
     }
 
-    private bool CanPause() => !IsPaused;
+    private bool CanStart() => IsFfmpegReady && !IsRunning && CountWaiting() > 0;
+
+    // Compresses the waiting videos in order until none are left or a pause
+    // takes effect. The pause is checked between videos, so the current one
+    // always gets to finish.
+    [RelayCommand(CanExecute = nameof(CanStart))]
+    private void Start()
+    {
+        _wasPaused = false;
+        _processing = ProcessAsync();
+    }
+
+    private bool CanPause() => IsRunning && !IsPausing;
 
     [RelayCommand(CanExecute = nameof(CanPause))]
-    private void Pause() => IsPaused = true;
+    private void Pause() => IsPausing = true;
 
-    private bool CanResume() => IsPaused;
+    // Cancels a pause that hasn't taken effect yet, so the run carries on
+    // after the current video.
+    private bool CanResume() => IsPausing;
 
     [RelayCommand(CanExecute = nameof(CanResume))]
-    private void Resume()
-    {
-        IsPaused = false;
-        StartProcessing();
-    }
+    private void Resume() => IsPausing = false;
 
     private bool CanStopNow() => CurrentItem is not null;
 
@@ -271,6 +308,8 @@ public partial class QueueViewModel : ObservableObject
         }
     }
 
+    // The video is compressed in turn if the queue is running, and otherwise
+    // waits for Start.
     [RelayCommand]
     private void Retry(QueueItemViewModel item)
     {
@@ -290,8 +329,6 @@ public partial class QueueViewModel : ObservableObject
             item.SourceProbe = null;
             StartProbe(item);
         }
-
-        StartProcessing();
     }
 
     private bool CanClearFinished() => Items.Any(item => item.Status is QueueItemStatus.Done or QueueItemStatus.Failed);
@@ -308,24 +345,12 @@ public partial class QueueViewModel : ObservableObject
     [RelayCommand]
     private void DismissNotice() => Notice = null;
 
-    // Starts working through the queue, unless that's already happening or
-    // the queue can't run.
-    private void StartProcessing()
-    {
-        if (!_isProcessing && !IsPaused && IsFfmpegReady)
-        {
-            _processing = ProcessAsync();
-        }
-    }
-
     partial void OnIsFfmpegReadyChanged(bool value)
     {
         foreach (var item in Items.Where(item => item.Status == QueueItemStatus.Waiting).ToList())
         {
             StartProbe(item);
         }
-
-        StartProcessing();
     }
 
     // Starts probing a video in the background, unless it's already probed
@@ -378,15 +403,14 @@ public partial class QueueViewModel : ObservableObject
         }
     }
 
-    // Compresses waiting videos in order until none are left or the queue
-    // is paused. The pause is checked between videos, so the current one
-    // always gets to finish.
+    // The run that Start begins. Videos added or retried during it are
+    // picked up, since the next waiting video is looked up after each one.
     private async Task ProcessAsync()
     {
-        _isProcessing = true;
+        IsRunning = true;
         try
         {
-            while (!IsPaused && Items.FirstOrDefault(item => item.Status == QueueItemStatus.Waiting) is { } item)
+            while (!IsPausing && Items.FirstOrDefault(item => item.Status == QueueItemStatus.Waiting) is { } item)
             {
                 _currentCompression = CompressAsync(item);
                 await _currentCompression;
@@ -394,7 +418,10 @@ public partial class QueueViewModel : ObservableObject
         }
         finally
         {
-            _isProcessing = false;
+            _wasPaused = IsPausing && CountWaiting() > 0;
+            IsPausing = false;
+            IsRunning = false;
+            OnQueueChanged();
         }
     }
 
@@ -474,8 +501,14 @@ public partial class QueueViewModel : ObservableObject
     // Refreshes everything worked out from the items' statuses.
     private void OnQueueChanged()
     {
+        if (CountWaiting() == 0)
+        {
+            _wasPaused = false;
+        }
+
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(Summary));
+        StartCommand.NotifyCanExecuteChanged();
         ClearFinishedCommand.NotifyCanExecuteChanged();
     }
 

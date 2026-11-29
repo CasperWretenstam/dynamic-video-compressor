@@ -21,15 +21,27 @@
                     <Button Classes="accent"
                             Content="Add videos"
                             Command="{Binding Queue.AddVideosCommand}" />
+                    <!-- One of Start, Pause and Resume shows at a time. -->
+                    <Button Content="Start"
+                            ToolTip.Tip="Compress the waiting videos, one at a time"
+                            IsVisible="{Binding !Queue.IsRunning}"
+                            Command="{Binding Queue.StartCommand}" />
                     <Button Content="Pause"
                             ToolTip.Tip="Finish the current video, then stop"
-                            IsVisible="{Binding !Queue.IsPaused}"
-                            Command="{Binding Queue.PauseCommand}" />
+                            Command="{Binding Queue.PauseCommand}">
+                        <Button.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="Queue.IsRunning" />
+                                <Binding Path="!Queue.IsPausing" />
+                            </MultiBinding>
+                        </Button.IsVisible>
+                    </Button>
                     <Button Content="Resume"
-                            IsVisible="{Binding Queue.IsPaused}"
+                            ToolTip.Tip="Carry on with the next video after this one"
+                            IsVisible="{Binding Queue.IsPausing}"
                             Command="{Binding Queue.ResumeCommand}" />
                     <Button Content="Stop now"
-                            ToolTip.Tip="Stop the current video and pause. It stays first in the queue."
+                            ToolTip.Tip="Stop the current video straight away. It stays first in the queue."
                             Command="{Binding Queue.StopNowCommand}" />
                     <Button Content="Clear finished"
                             Command="{Binding Queue.ClearFinishedCommand}" />
