@@ -51,9 +51,16 @@
 
         <!-- Status bar -->
         <Border Classes="bar" DockPanel.Dock="Bottom">
-            <TextBlock Classes="secondary"
-                       Text="{Binding Queue.Summary}"
-                       TextTrimming="CharacterEllipsis" />
+            <DockPanel>
+                <!-- Selectable, so it can be copied into a bug report. -->
+                <SelectableTextBlock Classes="secondary"
+                                     DockPanel.Dock="Right"
+                                     Margin="12,0,0,0"
+                                     Text="{Binding Version, StringFormat='Version {0}'}" />
+                <TextBlock Classes="secondary"
+                           Text="{Binding Queue.Summary}"
+                           TextTrimming="CharacterEllipsis" />
+            </DockPanel>
         </Border>
 
         <!-- Settings, beside the queue -->

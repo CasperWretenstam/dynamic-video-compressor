@@ -12,6 +12,10 @@
          Services/KillOnCloseJob.cs pass a struct by pointer, which needs
          unsafe code. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- MinVer versions the app from the latest desktop/vX.Y.Z tag in the
+         commit history: X.Y.Z at the tag itself, and a pre-release of the
+         next patch version (X.Y.(Z+1)-alpha.0.N, N commits later) after it. -->
+    <MinVerTagPrefix>desktop/v</MinVerTagPrefix>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,6 +24,7 @@
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="MinVer" PrivateAssets="All" />
   </ItemGroup>
 
   <ItemGroup>

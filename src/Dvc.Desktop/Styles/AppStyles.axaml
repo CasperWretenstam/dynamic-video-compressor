@@ -47,7 +47,9 @@
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
-    <Style Selector="TextBlock.secondary">
+    <!-- :is(TextBlock) so selectable text (SelectableTextBlock) can be
+         secondary too. -->
+    <Style Selector=":is(TextBlock).secondary">
         <Setter Property="Opacity" Value="0.75" />
     </Style>
 
