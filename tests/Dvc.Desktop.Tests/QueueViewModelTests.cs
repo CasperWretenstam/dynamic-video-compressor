@@ -34,14 +34,38 @@ public class QueueViewModelTests : IDisposable
     private static QueueItemViewModel Item(QueueViewModel queue, string path) =>
         queue.Items.Single(item => item.InputPath == path);
 
+    private static void AddAndStart(QueueViewModel queue, params string[] paths)
+    {
+        queue.AddVideos(paths);
+        queue.StartCommand.Execute(null);
+    }
+
     [Fact]
-    public async Task AddVideos_CompressesThemOneAfterAnotherInOrder()
+    public void AddVideos_WaitsForStart()
+    {
+        var first = _sources.File("first.mov");
+        var second = _sources.File("second.mkv");
+        var queue = CreateQueue();
+        Assert.Equal("Add videos, then click Start to compress them.", queue.Summary);
+        Assert.False(queue.StartCommand.CanExecute(null));
+
+        queue.AddVideos([first, second]);
+
+        Assert.All(queue.Items, item => Assert.Equal(QueueItemStatus.Waiting, item.Status));
+        Assert.Empty(_compressionService.EncodedInputs);
+        Assert.False(queue.IsRunning);
+        Assert.True(queue.StartCommand.CanExecute(null));
+        Assert.Equal("Click Start to compress 2 videos", queue.Summary);
+    }
+
+    [Fact]
+    public async Task Start_CompressesTheWaitingVideosOneAfterAnotherInOrder()
     {
         var first = _sources.File("first.mov");
         var second = _sources.File("second.mkv");
         var queue = CreateQueue();
 
-        queue.AddVideos([first, second]);
+        AddAndStart(queue, first, second);
         await queue.WhenIdleAsync();
 
         Assert.Equal([first, second], _compressionService.EncodedInputs);
@@ -50,6 +74,8 @@ public class QueueViewModelTests : IDisposable
         Assert.Equal(["first.mp4", "second.mp4"], _output.FileNames());
         Assert.Equal("Queue finished · 2 of 2 done", queue.Summary);
         Assert.Null(queue.CurrentItem);
+        Assert.False(queue.IsRunning);
+        Assert.False(queue.StartCommand.CanExecute(null));
     }
 
     [Fact]
@@ -59,26 +85,60 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue(ffmpegReady: true, clip);
 
         await queue.AddVideosCommand.ExecuteAsync(null);
-        await queue.WhenIdleAsync();
 
-        Assert.Equal(QueueItemStatus.Done, Item(queue, clip).Status);
+        Assert.Equal(QueueItemStatus.Waiting, Item(queue, clip).Status);
     }
 
     [Fact]
-    public async Task AddVideos_BeforeFfmpegIsReady_WaitsUntilItIs()
+    public async Task Start_IsOnlyEnabledOnceFfmpegIsReady()
     {
         var clip = _sources.File("clip.mov");
         var queue = CreateQueue(ffmpegReady: false);
 
         queue.AddVideos([clip]);
-
-        Assert.Equal(QueueItemStatus.Waiting, Item(queue, clip).Status);
-        Assert.Empty(_compressionService.EncodedInputs);
+        Assert.False(queue.StartCommand.CanExecute(null));
 
         queue.IsFfmpegReady = true;
+        Assert.True(queue.StartCommand.CanExecute(null));
+
+        queue.StartCommand.Execute(null);
+        await queue.WhenIdleAsync();
+        Assert.Equal(QueueItemStatus.Done, Item(queue, clip).Status);
+    }
+
+    [Fact]
+    public async Task VideosAddedWhileRunning_JoinTheRun()
+    {
+        var first = _sources.File("first.mov");
+        var second = _sources.File("second.mov");
+        var queue = CreateQueue();
+        _compressionService.HoldEncodes = true;
+
+        AddAndStart(queue, first);
+        queue.AddVideos([second]);
+        _compressionService.ReleaseEncode();
+        _compressionService.ReleaseEncode();
+        await Wait.UntilAsync(() => Item(queue, second).Status == QueueItemStatus.Done);
         await queue.WhenIdleAsync();
 
-        Assert.Equal(QueueItemStatus.Done, Item(queue, clip).Status);
+        Assert.Equal([first, second], _compressionService.EncodedInputs);
+    }
+
+    [Fact]
+    public async Task VideosAddedOnceTheQueueHasFinished_WaitForStartAgain()
+    {
+        var first = _sources.File("first.mov");
+        var second = _sources.File("second.mov");
+        var queue = CreateQueue();
+
+        AddAndStart(queue, first);
+        await queue.WhenIdleAsync();
+        queue.AddVideos([second]);
+
+        Assert.Equal(QueueItemStatus.Waiting, Item(queue, second).Status);
+        Assert.Equal([first], _compressionService.EncodedInputs);
+        Assert.True(queue.StartCommand.CanExecute(null));
+        Assert.Equal("Click Start to compress 1 video · 1 of 2 done", queue.Summary);
     }
 
     [Fact]
@@ -103,7 +163,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.HoldEncodes = true;
 
-        queue.AddVideos([first, second]);
+        AddAndStart(queue, first, second);
         queue.AddVideos([first.ToUpperInvariant(), second]);
 
         Assert.Equal(2, queue.Items.Count);
@@ -119,14 +179,48 @@ public class QueueViewModelTests : IDisposable
         var clip = _sources.File("clip.mov");
         var queue = CreateQueue();
 
-        queue.AddVideos([clip]);
+        AddAndStart(queue, clip);
         await queue.WhenIdleAsync();
-        queue.AddVideos([clip]);
+        AddAndStart(queue, clip);
         await queue.WhenIdleAsync();
 
         Assert.Equal(2, queue.Items.Count);
         Assert.Null(queue.Notice);
         Assert.Equal(["clip (1).mp4", "clip.mp4"], _output.FileNames());
+    }
+
+    [Fact]
+    public async Task TheCommands_FollowTheQueuesState()
+    {
+        var queue = CreateQueue();
+        _compressionService.HoldEncodes = true;
+        queue.AddVideos([_sources.File("first.mov"), _sources.File("second.mov")]);
+
+        // Not started: only Start.
+        Assert.Equal((true, false, false), CommandStates(queue));
+
+        // Running: only Pause.
+        queue.StartCommand.Execute(null);
+        Assert.Equal((false, true, false), CommandStates(queue));
+
+        // Pausing after the current video: only Resume.
+        queue.PauseCommand.Execute(null);
+        Assert.Equal((false, false, true), CommandStates(queue));
+
+        // Resumed: back to Pause.
+        queue.ResumeCommand.Execute(null);
+        Assert.Equal((false, true, false), CommandStates(queue));
+
+        // Stopped: only Start again.
+        await queue.StopAsync();
+        await queue.WhenIdleAsync();
+        Assert.Equal((true, false, false), CommandStates(queue));
+        Assert.False(queue.IsPausing);
+
+        static (bool Start, bool Pause, bool Resume) CommandStates(QueueViewModel queue) => (
+            queue.StartCommand.CanExecute(null),
+            queue.PauseCommand.CanExecute(null),
+            queue.ResumeCommand.CanExecute(null));
     }
 
     [Fact]
@@ -137,7 +231,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.HoldEncodes = true;
 
-        queue.AddVideos([first, second]);
+        AddAndStart(queue, first, second);
         queue.PauseCommand.Execute(null);
         Assert.Equal("Compressing first.mov · 0 of 2 done · Pausing after this video", queue.Summary);
 
@@ -147,47 +241,74 @@ public class QueueViewModelTests : IDisposable
         Assert.Equal(QueueItemStatus.Done, Item(queue, first).Status);
         Assert.Equal(QueueItemStatus.Waiting, Item(queue, second).Status);
         Assert.Equal([first], _compressionService.EncodedInputs);
+        Assert.False(queue.IsRunning);
         Assert.Equal("Paused · 1 of 2 done", queue.Summary);
     }
 
     [Fact]
-    public async Task Resume_CarriesOnWithTheNextWaitingVideo()
-    {
-        var first = _sources.File("first.mov");
-        var second = _sources.File("second.mov");
-        var queue = CreateQueue();
-        queue.PauseCommand.Execute(null);
-
-        queue.AddVideos([first, second]);
-        Assert.Empty(_compressionService.EncodedInputs);
-
-        queue.ResumeCommand.Execute(null);
-        await queue.WhenIdleAsync();
-
-        Assert.False(queue.IsPaused);
-        Assert.Equal([first, second], _compressionService.EncodedInputs);
-    }
-
-    [Fact]
-    public async Task StopNow_PutsTheCurrentVideoBackFirstAndPauses()
+    public async Task Start_AfterAPause_CarriesOnWithTheNextWaitingVideo()
     {
         var first = _sources.File("first.mov");
         var second = _sources.File("second.mov");
         var queue = CreateQueue();
         _compressionService.HoldEncodes = true;
 
-        queue.AddVideos([first, second]);
+        AddAndStart(queue, first, second);
+        queue.PauseCommand.Execute(null);
+        _compressionService.ReleaseEncode();
+        await queue.WhenIdleAsync();
+
+        _compressionService.HoldEncodes = false;
+        queue.StartCommand.Execute(null);
+        await queue.WhenIdleAsync();
+
+        Assert.Equal([first, second], _compressionService.EncodedInputs);
+        Assert.Equal("Queue finished · 2 of 2 done", queue.Summary);
+    }
+
+    [Fact]
+    public async Task Resume_BeforeThePauseTakesEffect_KeepsTheQueueRunning()
+    {
+        var first = _sources.File("first.mov");
+        var second = _sources.File("second.mov");
+        var queue = CreateQueue();
+        _compressionService.HoldEncodes = true;
+
+        AddAndStart(queue, first, second);
+        queue.PauseCommand.Execute(null);
+        queue.ResumeCommand.Execute(null);
+        Assert.Equal("Compressing first.mov · 0 of 2 done", queue.Summary);
+
+        _compressionService.ReleaseEncode();
+        _compressionService.ReleaseEncode();
+        await Wait.UntilAsync(() => Item(queue, second).Status == QueueItemStatus.Done);
+        await queue.WhenIdleAsync();
+
+        Assert.Equal([first, second], _compressionService.EncodedInputs);
+    }
+
+    [Fact]
+    public async Task StopNow_PutsTheCurrentVideoBackFirstAndStopsTheQueue()
+    {
+        var first = _sources.File("first.mov");
+        var second = _sources.File("second.mov");
+        var queue = CreateQueue();
+        _compressionService.HoldEncodes = true;
+
+        AddAndStart(queue, first, second);
         Assert.True(queue.StopNowCommand.CanExecute(null));
         await queue.StopNowCommand.ExecuteAsync(null);
+        await queue.WhenIdleAsync();
 
-        Assert.True(queue.IsPaused);
+        Assert.False(queue.IsRunning);
         Assert.Null(queue.CurrentItem);
         Assert.Equal([first, second], queue.Items.Select(item => item.InputPath));
         Assert.All(queue.Items, item => Assert.Equal(QueueItemStatus.Waiting, item.Status));
         Assert.Empty(_output.FileNames());
+        Assert.Equal("Paused · 0 of 2 done", queue.Summary);
 
         _compressionService.HoldEncodes = false;
-        queue.ResumeCommand.Execute(null);
+        queue.StartCommand.Execute(null);
         await queue.WhenIdleAsync();
 
         Assert.Equal([first, first, second], _compressionService.EncodedInputs);
@@ -210,14 +331,14 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.HoldEncodes = true;
 
-        queue.AddVideos([first, second]);
+        AddAndStart(queue, first, second);
         var current = Item(queue, first);
         var next = Item(queue, second);
         queue.RemoveCommand.Execute(current);
 
         await Wait.UntilAsync(() => next.Status == QueueItemStatus.Compressing);
         Assert.Equal([next], queue.Items);
-        Assert.False(queue.IsPaused);
+        Assert.True(queue.IsRunning);
 
         _compressionService.ReleaseEncode();
         await Wait.UntilAsync(() => next.Status == QueueItemStatus.Done);
@@ -233,7 +354,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.HoldEncodes = true;
 
-        queue.AddVideos([first, second]);
+        AddAndStart(queue, first, second);
         queue.RemoveCommand.Execute(Item(queue, second));
 
         Assert.Equal([first], queue.Items.Select(item => item.InputPath));
@@ -252,7 +373,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.FailingInputs.Add(broken);
 
-        queue.AddVideos([broken, fine]);
+        AddAndStart(queue, broken, fine);
         await queue.WhenIdleAsync();
 
         Assert.Equal(QueueItemStatus.Failed, Item(queue, broken).Status);
@@ -267,7 +388,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.EncodeFailure = new InvalidOperationException("ffmpeg version 8.0 Copyright (c) ... raw output");
 
-        queue.AddVideos([clip]);
+        AddAndStart(queue, clip);
         await queue.WhenIdleAsync();
 
         Assert.StartsWith("The video could not be compressed.", Item(queue, clip).Details);
@@ -275,21 +396,49 @@ public class QueueViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Retry_PutsAFailedVideoAtTheEndAndCompressesItAgain()
+    public async Task Retry_PutsAFailedVideoAtTheEndToWaitForStart()
     {
         var broken = _sources.File("broken.mov");
         var fine = _sources.File("fine.mov");
         var queue = CreateQueue();
         _compressionService.FailingInputs.Add(broken);
 
-        queue.AddVideos([broken, fine]);
+        AddAndStart(queue, broken, fine);
         await queue.WhenIdleAsync();
         _compressionService.FailingInputs.Clear();
         queue.RetryCommand.Execute(Item(queue, broken));
-        await queue.WhenIdleAsync();
 
         Assert.Equal([fine, broken], queue.Items.Select(item => item.InputPath));
+        Assert.Equal(QueueItemStatus.Waiting, Item(queue, broken).Status);
+        Assert.False(queue.IsRunning);
+        Assert.Equal("Click Start to compress 1 video · 1 of 2 done", queue.Summary);
+
+        queue.StartCommand.Execute(null);
+        await queue.WhenIdleAsync();
         Assert.Equal(QueueItemStatus.Done, Item(queue, broken).Status);
+    }
+
+    [Fact]
+    public async Task Retry_WhileTheQueueIsRunning_CompressesTheVideoInTurn()
+    {
+        var broken = _sources.File("broken.mov");
+        var fine = _sources.File("fine.mov");
+        var queue = CreateQueue();
+        _compressionService.HoldEncodes = true;
+        _compressionService.FailingInputs.Add(broken);
+
+        AddAndStart(queue, broken, fine);
+        _compressionService.ReleaseEncode();
+        await Wait.UntilAsync(() => Item(queue, fine).Status == QueueItemStatus.Compressing);
+        _compressionService.FailingInputs.Clear();
+        queue.RetryCommand.Execute(Item(queue, broken));
+
+        _compressionService.ReleaseEncode();
+        _compressionService.ReleaseEncode();
+        await Wait.UntilAsync(() => Item(queue, broken).Status == QueueItemStatus.Done);
+        await queue.WhenIdleAsync();
+
+        Assert.Equal([broken, fine, broken], _compressionService.EncodedInputs);
     }
 
     [Fact]
@@ -301,9 +450,8 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.FailingInputs.Add(broken);
 
-        queue.AddVideos([broken, fine]);
+        AddAndStart(queue, broken, fine);
         await queue.WhenIdleAsync();
-        queue.PauseCommand.Execute(null);
         queue.AddVideos([later]);
         queue.ClearFinishedCommand.Execute(null);
 
@@ -318,7 +466,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         Assert.Null(queue.CloseWarning);
 
-        queue.AddVideos([_sources.File("clip.mov")]);
+        AddAndStart(queue, _sources.File("clip.mov"));
         await queue.WhenIdleAsync();
         Assert.Null(queue.CloseWarning);
     }
@@ -327,7 +475,6 @@ public class QueueViewModelTests : IDisposable
     public void CloseWarning_WithVideosWaiting_SaysHowMany()
     {
         var queue = CreateQueue();
-        queue.PauseCommand.Execute(null);
 
         queue.AddVideos([_sources.File("first.mov"), _sources.File("second.mov")]);
 
@@ -340,7 +487,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.HoldEncodes = true;
 
-        queue.AddVideos([_sources.File("first.mov"), _sources.File("second.mov")]);
+        AddAndStart(queue, _sources.File("first.mov"), _sources.File("second.mov"));
 
         Assert.Equal(
             "first.mov is still being compressed, and 1 video is waiting. " +
@@ -357,13 +504,27 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.HoldEncodes = true;
 
-        queue.AddVideos([clip]);
+        AddAndStart(queue, clip);
         Assert.Single(_output.FileNames());
         await queue.StopAsync();
 
         Assert.Empty(_output.FileNames());
         Assert.False(queue.IsCompressing);
         Assert.Equal(QueueItemStatus.Waiting, Item(queue, clip).Status);
+    }
+
+    [Fact]
+    public async Task Settings_ChangedBeforeStart_ApplyToTheFirstVideo()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+
+        queue.AddVideos([clip]);
+        _settings.Update(_settings.Current with { EncoderPreset = "veryfast" });
+        queue.StartCommand.Execute(null);
+        await queue.WhenIdleAsync();
+
+        Assert.Equal("veryfast", _compressionService.EncodedPlans.Single().Output.EncoderPreset);
     }
 
     [Fact]
@@ -374,7 +535,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.HoldEncodes = true;
 
-        queue.AddVideos([first, second]);
+        AddAndStart(queue, first, second);
         _settings.Update(_settings.Current with { EncoderPreset = "veryfast", MaxShortSide = 720 });
         _compressionService.ReleaseEncode();
         _compressionService.ReleaseEncode();
@@ -393,7 +554,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _settings.Update(_settings.Current with { AimForFileSize = true, TargetSizeMb = 0.1m });
 
-        queue.AddVideos([clip]);
+        AddAndStart(queue, clip);
         await queue.WhenIdleAsync();
 
         Assert.Equal(QueueItemStatus.Failed, Item(queue, clip).Status);
@@ -405,7 +566,6 @@ public class QueueViewModelTests : IDisposable
     {
         var clip = _sources.File("clip.mov", new string('x', 2048));
         var queue = CreateQueue();
-        queue.PauseCommand.Execute(null);
 
         queue.AddVideos([clip]);
 
@@ -419,7 +579,6 @@ public class QueueViewModelTests : IDisposable
         var broken = _sources.File("broken.mp4", "not a video");
         var fine = _sources.File("fine.mp4");
         var queue = CreateQueue();
-        queue.PauseCommand.Execute(null);
         _compressionService.FailingProbes.Add(broken);
 
         queue.AddVideos([broken, fine]);
@@ -428,7 +587,7 @@ public class QueueViewModelTests : IDisposable
         Assert.Equal(FakeCompressionService.UnreadableMessage, Item(queue, broken).Details);
         Assert.Null(Item(queue, broken).SourceDetails);
         Assert.Equal(QueueItemStatus.Waiting, Item(queue, fine).Status);
-        Assert.Equal("Paused · 0 of 2 done · 1 failed", queue.Summary);
+        Assert.Equal("Click Start to compress 1 video · 0 of 2 done · 1 failed", queue.Summary);
     }
 
     [Fact]
@@ -436,7 +595,7 @@ public class QueueViewModelTests : IDisposable
     {
         var queue = CreateQueue();
 
-        queue.AddVideos([_sources.File("first.mov"), _sources.File("second.mov")]);
+        AddAndStart(queue, _sources.File("first.mov"), _sources.File("second.mov"));
         await queue.WhenIdleAsync();
 
         Assert.Equal(2, _compressionService.ProbeCount);
@@ -449,7 +608,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.HoldProbes = true;
 
-        queue.AddVideos([clip]);
+        AddAndStart(queue, clip);
 
         Assert.Equal(QueueItemStatus.Compressing, Item(queue, clip).Status);
         Assert.Empty(_compressionService.EncodedInputs);
@@ -468,7 +627,7 @@ public class QueueViewModelTests : IDisposable
         _compressionService.HoldProbes = true;
         _compressionService.FailingProbes.Add(broken);
 
-        queue.AddVideos([broken]);
+        AddAndStart(queue, broken);
         _compressionService.ReleaseProbe();
 
         await Wait.UntilAsync(() => Item(queue, broken).Status == QueueItemStatus.Failed);
@@ -484,7 +643,7 @@ public class QueueViewModelTests : IDisposable
         var queue = CreateQueue();
         _compressionService.HoldProbes = true;
 
-        queue.AddVideos([clip]);
+        AddAndStart(queue, clip);
         await queue.StopAsync();
 
         Assert.Equal(QueueItemStatus.Waiting, Item(queue, clip).Status);
@@ -504,6 +663,7 @@ public class QueueViewModelTests : IDisposable
 
         _compressionService.FailingProbes.Clear();
         queue.RetryCommand.Execute(Item(queue, clip));
+        queue.StartCommand.Execute(null);
         await queue.WhenIdleAsync();
 
         Assert.Equal(QueueItemStatus.Done, Item(queue, clip).Status);
@@ -520,7 +680,7 @@ public class QueueViewModelTests : IDisposable
         _compressionService.ProgressReports.Add(
             EncodeProgress.At(TimeSpan.FromSeconds(5), 10, EncodePass.Second, attempt: 1));
 
-        queue.AddVideos([clip]);
+        AddAndStart(queue, clip);
         var item = Item(queue, clip);
 
         await Wait.UntilAsync(() => item.IsProgressKnown);
@@ -539,7 +699,7 @@ public class QueueViewModelTests : IDisposable
         var clip = _sources.File("clip.mov", new string('x', 2048));
         var queue = CreateQueue();
 
-        queue.AddVideos([clip]);
+        AddAndStart(queue, clip);
         await queue.WhenIdleAsync();
 
         Assert.Equal("2.0 KB → 7 bytes, 99% smaller", Item(queue, clip).SizeChange);
@@ -551,7 +711,7 @@ public class QueueViewModelTests : IDisposable
         var clip = _sources.File("clip.mov", "tiny");
         var queue = CreateQueue();
 
-        queue.AddVideos([clip]);
+        AddAndStart(queue, clip);
         await queue.WhenIdleAsync();
 
         Assert.Equal("4 bytes → 7 bytes, 75% larger than the original", Item(queue, clip).SizeChange);
