@@ -45,7 +45,7 @@ Running the API and managing its database migrations: see "Commands" in `src/Dvc
   - Types: `feat`, `fix`, `refactor`, `docs`, `test`, `build` (build system, dependencies), `chore`.
   - Scopes: `api`, `core`, `desktop`, `scripts`, `docker`. Leave the scope out for repo-wide changes.
   - A breaking change to the HTTP API is marked with `!` (`feat(api)!: …`) and ships as a new `/v2` route group (see "Request lifecycle" in `src/Dvc.Api/CLAUDE.md`).
-- Releases are annotated tags per app, created on `main` with Semantic Versioning: `api/vX.Y.Z` and `desktop/vX.Y.Z`. `Dvc.Core` isn't released on its own; it ships inside each app. The API's release version is independent of its `/v1` route version.
+- Releases are annotated tags per app, created on `main` with Semantic Versioning: `api/vX.Y.Z` and `desktop/vX.Y.Z`. `Dvc.Core` isn't released on its own; it ships inside each app. The API's release version is independent of its `/v1` route version. A `desktop/vX.Y.Z` tag also sets the desktop app's version: MinVer reads it at build time (see "Version" in `src/Dvc.Desktop/CLAUDE.md`).
 
 ## Conventions
 

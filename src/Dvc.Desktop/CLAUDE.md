@@ -26,12 +26,13 @@ The template's reflection-based `ViewLocator` was left out (`-rvl`). `App` creat
 - `Services/CompressionSettings.cs`: the user's settings as a record, with their defaults, the choices on offer, and the `CompressionRequest` they build (see "Settings").
 - `Services/SettingsStore.cs`: the settings in effect, loaded from and saved to the settings file (see "Settings").
 - `Services/CompressionRunner.cs`: probes a video (`ProbeAsync`, giving a `SourceVideo`), then compresses it (`CompressAsync`) into the output folder its settings name: plan, encode to a temporary file, move it to its final name.
+- `Services/AppVersion.cs`: the app's version, as set at build time from its release tag (see "Version").
 - `Services/OutputNaming.cs`: output and temporary file names, recognising a temporary name, and the never-overwrite move.
 - `Services/KillOnCloseJob.cs`: a Windows job object that kills the processes in it when it's closed (see "Killed outright"). Its Windows API calls are source-generated (`LibraryImport`), which is why the project allows unsafe code.
 - `Services/VideoFilePicker.cs`: `IVideoFilePicker` and its Avalonia implementation, the system's multi-file picker. The view model only sees the interface, so tests swap in a fake.
 - `Services/FolderPicker.cs`: `IFolderPicker` and its Avalonia implementation, the system's folder picker, for choosing the output folder.
 - `Services/FileManager.cs`: `IFileManager` and its implementation, which opens a folder, or shows a file selected, in the system's file manager (see "Output folder").
-- `ViewModels/MainWindowViewModel.cs`: the main window's state: whether ffmpeg is ready, the message shown until it is, the queue (`Queue`), the settings panel (`Settings`) and whether it's open. It passes ffmpeg's readiness on to the queue.
+- `ViewModels/MainWindowViewModel.cs`: the main window's state: whether ffmpeg is ready, the message shown until it is, the queue (`Queue`), the settings panel (`Settings`) and whether it's open, and the app's version (`Version`). It passes ffmpeg's readiness on to the queue.
 - `ViewModels/SettingsViewModel.cs`: the settings panel's choices (`SettingOption<T>` lists), the ones picked, saving on change, and Reset to defaults.
 - `ViewModels/QueueViewModel.cs`: the compression queue and its commands (see "The queue").
 - `ViewModels/QueueItemViewModel.cs`: one video in the queue: its path, `QueueItemStatus`, probed details, progress and the outcome text.
@@ -46,11 +47,21 @@ Registered services: `IVideoCompressionService` → `VideoCompressionService` (f
 
 ## Layout and styles
 
-One window: a toolbar along the top, the queue filling the middle, the settings panel (`SettingsView`, 300 wide) to its right, and a status bar along the bottom (`QueueViewModel.Summary`). The **Settings** toggle at the toolbar's right end shows or hides the panel (`MainWindowViewModel.IsSettingsOpen`, open at start and not remembered). Each region gets its own view and view model as it grows, so it can be moved without rewriting its logic; the toolbar is still part of `MainWindow.axaml`, bound to the queue's commands.
+One window: a toolbar along the top, the queue filling the middle, the settings panel (`SettingsView`, 300 wide) to its right, and a status bar along the bottom: the queue's summary (`QueueViewModel.Summary`), with the app's version at its right end. The **Settings** toggle at the toolbar's right end shows or hides the panel (`MainWindowViewModel.IsSettingsOpen`, open at start and not remembered). Each region gets its own view and view model as it grows, so it can be moved without rewriting its logic; the toolbar is still part of `MainWindow.axaml`, bound to the queue's commands.
 
 Views don't set colours, spacing or fonts themselves. They name what an element is with a style class (`Border.bar`, `Border.panel`, `Border.card`, `Border.warning`, `Border.dropZone`, `TextBlock.title`/`secondary`/`success`/`danger`), and `Styles/AppStyles.axaml` decides how that looks. The values those styles use live in `Styles/Resources.axaml`: the app's colours, in a light and a dark version (`ThemeDictionaries`, picked to match the system theme, since `App.axaml` requests the `Default` variant), and spacing (`PagePadding`, `ControlSpacing` and so on). Restyling the app means changing those two files.
 
 Text is English only and written directly in the views and view models; there are no resource strings.
+
+## Version
+
+The app's version comes from the release tags. MinVer (a build-time package, `PrivateAssets="All"`, with `MinVerTagPrefix` set to `desktop/v`) finds the latest `desktop/vX.Y.Z` tag in the commit history and sets the assembly's version attributes from it:
+
+- A build of the tagged commit is `X.Y.Z`.
+- A build N commits after it is `X.Y.(Z+1)-alpha.0.N`, a pre-release that can never be mistaken for a release.
+- Without the tags, as in a shallow clone, it's `0.0.0-alpha.0`. A CI checkout needs the full history (`fetch-depth: 0` in GitHub Actions).
+
+`AppVersion.Current` reads the informational version, leaving out the `+<commit>` the .NET SDK appends, and the status bar shows it as selectable text, so testers can copy it into a bug report. Only `Dvc.Desktop` is versioned this way; the API's tags don't set a version yet.
 
 ## ffmpeg check
 
@@ -150,6 +161,7 @@ The root `CLAUDE.md`'s comment rules apply. `///` goes on the public members of 
 - `SettingsViewModel`: the choices and their labels, showing saved settings, saving on change, the file-size mode, an empty or invalid MB box, Reset to defaults, and the output folder (Change…, cancelling, picking the default, Use default, and Open, including a folder that can't be created). Everything up to a held probe or encode runs synchronously, so most tests need no waiting; tests that release or cancel one, or wait for a progress report (`Progress<T>` posts to the thread pool without a UI thread), poll with `Wait.UntilAsync`.
 - `QueueItemViewModel.ReportProgress`: percentages, stages, unknown duration and the time remaining, including after a redo.
 - `DisplayText`: file sizes, durations, source details, size changes and the time remaining.
+- `AppVersion`: leaving out build metadata, a missing version, and that the build's own version is a plain semantic version.
 - `KillOnCloseJob`: closing a job kills the processes in it, and only those, with `ping.exe` as a long-running process. Tests of Windows-only behaviour use `[WindowsFact]` (`TestSupport.cs`), which skips them elsewhere. No test puts the test process itself in a job, since closing that job would kill the test run.
 
 The real encode, the file and folder pickers, Explorer and the launcher, drag and drop, the views (including the settings panel's bindings), the close confirmation, the app's own job (a hard kill mid-encode) and the startup sweep's wiring aren't covered by tests; check them by hand.

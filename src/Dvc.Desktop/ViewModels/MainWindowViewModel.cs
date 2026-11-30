@@ -16,6 +16,12 @@ public partial class MainWindowViewModel(FfmpegCheck ffmpegCheck, QueueViewModel
     /// <summary>The settings panel beside the queue.</summary>
     public SettingsViewModel Settings { get; } = settings;
 
+    /// <summary>
+    /// The app's version (<c>AppVersion.Current</c>), shown in the status bar
+    /// so testers can say which build they're running.
+    /// </summary>
+    public string Version { get; } = AppVersion.Current;
+
     /// <summary>Whether the settings panel is showing. It starts open.</summary>
     [ObservableProperty]
     public partial bool IsSettingsOpen { get; set; } = true;
