@@ -1,0 +1,33 @@
+# Builds the solution and runs every test, on each pull request to main and
+# each push to main. On Windows, since some desktop tests only run there
+# (the job object, and checks that skip themselves elsewhere).
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-2025
+    steps:
+      # The full history, with tags, so MinVer versions the desktop app as
+      # it would a release build.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build DynamicVideoCompressor.slnx -c Release
+
+      - name: Test
+        run: dotnet test DynamicVideoCompressor.slnx -c Release --no-build

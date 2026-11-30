@@ -30,7 +30,8 @@
 
 .PARAMETER FfmpegRelease
     The ffmpeg build to bundle: the version and revision of an ffmpeg/<...>
-    release in this repository.
+    release in this repository. Defaults to the one in ffmpeg-release.txt
+    next to this script, which the release workflow reads too.
 
 .PARAMETER Version
     A version to build instead of the one MinVer works out from the
@@ -47,7 +48,7 @@
 [CmdletBinding()]
 param(
     [string]$OutputDir,
-    [string]$FfmpegRelease = '8.1.3-1',
+    [string]$FfmpegRelease,
     [string]$Version,
     [string]$FfmpegZip
 )
@@ -63,6 +64,7 @@ $mainExe = 'Dvc.Desktop.exe'
 
 # Windows PowerShell has no $PSScriptRoot yet while it fills in defaults.
 if (-not $OutputDir) { $OutputDir = Join-Path $PSScriptRoot 'out' }
+if (-not $FfmpegRelease) { $FfmpegRelease = (Get-Content (Join-Path $PSScriptRoot 'ffmpeg-release.txt') -TotalCount 1).Trim() }
 $OutputDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)
 $publishDir = Join-Path $OutputDir 'publish'
 $ffmpegDir = Join-Path $OutputDir 'ffmpeg'

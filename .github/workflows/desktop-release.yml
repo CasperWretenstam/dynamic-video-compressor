@@ -1,0 +1,138 @@
+# Releases the desktop app.
+#
+# - Pushing a desktop/vX.Y.Z tag tests, packs and publishes that version as a
+#   GitHub Release: the installer, the update packages installed copies
+#   update from, the bundled ffmpeg's source (which its GPL licence asks to
+#   go with it), the licence files, and the release notes in
+#   build/desktop/release-notes/X.Y.Z.md, which have to exist.
+# - A pull request that changes the packaging only packs, keeping the result
+#   as a workflow artifact for 7 days, so the change can be checked.
+name: desktop-release
+
+on:
+  push:
+    tags: ['desktop/v*']
+  pull_request:
+    paths:
+      - build/desktop/**
+      - dotnet-tools.json
+      - .github/workflows/desktop-release.yml
+
+permissions:
+  contents: read
+
+env:
+  REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+
+jobs:
+  pack:
+    runs-on: windows-2025
+    outputs:
+      version: ${{ steps.pack.outputs.version }}
+    steps:
+      # The full history, with tags: MinVer works out the version from the
+      # desktop/vX.Y.Z tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      # Fails before anything is built if the tag's release notes are missing.
+      - name: Check release notes
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}' -replace '^desktop/v', ''
+          $notes = "build/desktop/release-notes/$version.md"
+          if (-not (Test-Path $notes)) { throw "$notes is missing. Write the release notes, then tag again." }
+
+      - name: Test
+        run: dotnet test DynamicVideoCompressor.slnx -c Release
+
+      - name: Restore vpk
+        run: dotnet tool restore
+
+      # The latest published release's full package, so vpk can make a delta
+      # package from it and installed copies download only what changed.
+      # Nothing is downloaded before the first release.
+      - name: Download the previous release
+        run: dotnet vpk download github --repoUrl ${{ env.REPO_URL }} --token ${{ github.token }} --outputDir build/desktop/out/releases
+
+      - name: Pack
+        id: pack
+        shell: pwsh
+        run: |
+          ./build/desktop/Pack-Desktop.ps1
+          $exe = 'build/desktop/out/publish/Dvc.Desktop.exe'
+          $version = ([Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $exe)).ProductVersion -split '\+')[0]
+          if ('${{ github.ref_type }}' -eq 'tag') {
+            $tagged = '${{ github.ref_name }}' -replace '^desktop/v', ''
+            if ($version -ne $tagged) { throw "The build is version $version, but the tag is $tagged." }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-release
+          path: build/desktop/out/releases/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: pack
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.pack.outputs.version }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore vpk
+        run: dotnet tool restore
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-release
+          path: releases
+
+      # Uploaded as a draft first, so installed copies (which only see
+      # published releases) can't pick it up before every file is there. A
+      # version with a pre-release part (X.Y.Z-rc.1) is published as a
+      # pre-release, which installed copies skip.
+      - name: Upload the installer and update packages
+        shell: pwsh
+        run: |
+          $pre = if ($env:VERSION -like '*-*') { @('--pre') } else { @() }
+          dotnet vpk upload github --outputDir releases --repoUrl $env:REPO_URL --token $env:GH_TOKEN `
+            --tag $env:TAG --targetCommitish $env:GITHUB_SHA --releaseName "Dynamic Video Compressor $env:VERSION" @pre
+          if ($LASTEXITCODE -ne 0) { throw "vpk upload failed with exit code $LASTEXITCODE." }
+
+      # The bundled ffmpeg's complete source, from the ffmpeg release the app
+      # was packed with, and the licence files the app ships.
+      - name: Attach the ffmpeg source and licence files
+        shell: pwsh
+        run: |
+          $ffmpeg = (Get-Content build/desktop/ffmpeg-release.txt -TotalCount 1).Trim()
+          gh release download "ffmpeg/$ffmpeg" --pattern "ffmpeg-$ffmpeg-source.tar" --dir extras
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't download the source of ffmpeg/$ffmpeg." }
+          Copy-Item LICENSE extras/LICENSE.txt
+          Copy-Item src/Dvc.Desktop/Licenses/THIRD-PARTY-NOTICES.txt extras/
+          gh release upload $env:TAG (Get-ChildItem extras).FullName
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't attach the extra files." }
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          gh release edit $env:TAG --notes-file "build/desktop/release-notes/$env:VERSION.md" --draft=false
+          if ($LASTEXITCODE -ne 0) { throw "Couldn't publish the release." }

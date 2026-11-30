@@ -226,6 +226,15 @@ Once it's downloaded, `UpdateVersion` is set and the window shows a banner (`Bor
 
 A full package is about 81 MB and `Setup.exe` about 88 MB. A delta between two builds of the same code was 88 KB. There's no app icon yet (vpk's `--icon`).
 
+**Releasing.** `.github/workflows/desktop-release.yml` runs when a `desktop/vX.Y.Z` tag is pushed:
+
+1. **pack** (Windows, read-only token): checks out the full history (MinVer needs the tags), fails straight away if `build/desktop/release-notes/X.Y.Z.md` is missing, runs `dotnet test`, then `vpk download github` to fetch the latest published release's full package (nothing before the first release), so `Pack-Desktop.ps1` makes a delta from it. It fails if the version MinVer stamped doesn't match the tag, and keeps the releases folder as an artifact.
+2. **publish** (write token): `vpk upload github` creates the release for the tag as a draft, named "Dynamic Video Compressor X.Y.Z", with `Setup.exe`, the packages and `releases.win.json`. A version with a pre-release part (`X.Y.Z-rc.1`) is marked as a pre-release, which installed copies skip. It then attaches the bundled ffmpeg's `-source.tar` (from the `ffmpeg/<...>` release named in `build/desktop/ffmpeg-release.txt`, the same file `Pack-Desktop.ps1` reads), `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`, sets the notes from the release-notes file, and publishes it. Installed copies only see published releases, so none picks the draft up half-uploaded.
+
+A pull request that changes `build/desktop/`, `dotnet-tools.json` or the workflow runs the pack job only, and keeps its output as an artifact for 7 days.
+
+To release: write `build/desktop/release-notes/X.Y.Z.md` for testers (what's new, in their words) and merge it, then tag `main` with an annotated `desktop/vX.Y.Z` and push the tag. Changing the bundled ffmpeg means publishing a new `ffmpeg/<...>` release first (see "Bundled ffmpeg build") and updating `ffmpeg-release.txt`.
+
 **Trying an update locally.** `-Version` builds a chosen version (`-p:MinVerVersionOverride`) instead of MinVer's, and `VelopackUpdater` takes releases from the folder or URL in the environment variable `DVC_UPDATE_SOURCE` instead of GitHub, so an update can be tried without publishing anything:
 
 1. Run `Pack-Desktop.ps1 -Version 0.9.0-test.1` and keep a copy of its `Setup.exe` (the next pack overwrites it), then `Pack-Desktop.ps1 -Version 0.9.0-test.2` into the same output folder.

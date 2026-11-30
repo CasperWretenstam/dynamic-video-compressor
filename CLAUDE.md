@@ -25,12 +25,16 @@ Requires the .NET 10 SDK, and real `ffmpeg`/`ffprobe` binaries on PATH (see "Ext
 - `Directory.Build.props`, `Directory.Packages.props` — build settings and package versions shared by every project (see "Conventions").
 - `Dockerfile`, `docker-compose.yml` — the API's container image (see `src/Dvc.Api/CLAUDE.md`).
 - `build/ffmpeg/` — the recipe for the ffmpeg build the desktop app bundles (see "Bundled ffmpeg build" in `src/Dvc.Desktop/CLAUDE.md`).
-- `build/desktop/` — `Pack-Desktop.ps1`, which builds the desktop app's installer and update packages (see "Installing and updating" in `src/Dvc.Desktop/CLAUDE.md`).
+- `build/desktop/` — `Pack-Desktop.ps1`, which builds the desktop app's installer and update packages, the ffmpeg release it bundles (`ffmpeg-release.txt`) and each release's notes (`release-notes/`); see "Installing and updating" in `src/Dvc.Desktop/CLAUDE.md`.
 - `dotnet-tools.json` — local .NET tools, so far Velopack's `vpk`, at the same version as the `Velopack` package; `dotnet tool restore` installs them.
 - `.github/workflows/` — GitHub Actions workflows.
 - `DynamicVideoCompressor.slnx` — the solution.
 
-The only CI so far is `.github/workflows/ffmpeg.yml`, which builds and publishes the desktop app's ffmpeg. Nothing builds or tests the .NET projects in CI yet.
+CI (`.github/workflows/`), all on GitHub Actions with actions pinned to commit SHAs:
+
+- `ci.yml` builds the solution and runs every test on Windows, for each pull request to `main` and each push to it.
+- `desktop-release.yml` tests, packs and publishes the desktop app when a `desktop/vX.Y.Z` tag is pushed, and only packs for a pull request that changes the packaging (see "Installing and updating" in `src/Dvc.Desktop/CLAUDE.md`).
+- `ffmpeg.yml` builds the desktop app's ffmpeg on pull requests that change its recipe, and publishes it when run by hand on `main` (see "Bundled ffmpeg build" there).
 
 ## Commands
 
@@ -50,7 +54,7 @@ Running the API and managing its database migrations: see "Commands" in `src/Dvc
   - Types: `feat`, `fix`, `refactor`, `docs`, `test`, `build` (build system, dependencies), `chore`.
   - Scopes: `api`, `core`, `desktop`, `scripts`, `docker`. Leave the scope out for repo-wide changes.
   - A breaking change to the HTTP API is marked with `!` (`feat(api)!: …`) and ships as a new `/v2` route group (see "Request lifecycle" in `src/Dvc.Api/CLAUDE.md`).
-- Releases are annotated tags per app, created on `main` with Semantic Versioning: `api/vX.Y.Z` and `desktop/vX.Y.Z`. `Dvc.Core` isn't released on its own; it ships inside each app. The API's release version is independent of its `/v1` route version. A `desktop/vX.Y.Z` tag also sets the desktop app's version: MinVer reads it at build time (see "Version" in `src/Dvc.Desktop/CLAUDE.md`).
+- Releases are annotated tags per app, created on `main` with Semantic Versioning: `api/vX.Y.Z` and `desktop/vX.Y.Z`. `Dvc.Core` isn't released on its own; it ships inside each app. The API's release version is independent of its `/v1` route version. A `desktop/vX.Y.Z` tag also sets the desktop app's version: MinVer reads it at build time (see "Version" in `src/Dvc.Desktop/CLAUDE.md`). Pushing one publishes that version as a GitHub Release, which installed copies update to, so it needs `build/desktop/release-notes/X.Y.Z.md` merged first. API tags publish nothing.
 
 ## Conventions
 
