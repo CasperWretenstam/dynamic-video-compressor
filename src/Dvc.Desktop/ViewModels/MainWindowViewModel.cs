@@ -28,7 +28,9 @@ public partial class MainWindowViewModel(FfmpegCheck ffmpegCheck, QueueViewModel
 
     /// <summary>
     /// The message the window shows until ffmpeg is ready: that the check is
-    /// running, or what's missing and what to install.
+    /// running, or what's wrong and what to do: install ffmpeg when running
+    /// without the copies installed with the app, or reinstall the app when
+    /// those are damaged.
     /// </summary>
     [ObservableProperty]
     public partial string Status { get; set; } = "Checking for ffmpeg…";
@@ -43,15 +45,25 @@ public partial class MainWindowViewModel(FfmpegCheck ffmpegCheck, QueueViewModel
     /// <summary>
     /// Checks the ffmpeg setup, updating whether it's ready
     /// (<c>IsFfmpegReady</c>) and the status message (<c>Status</c>), which
-    /// says what to install if something's missing.
+    /// says what to do if something's wrong.
     /// </summary>
     public async Task CheckFfmpegAsync()
     {
         var result = await ffmpegCheck.CheckAsync(CancellationToken.None);
 
-        Status = result.IsUsable
-            ? "ffmpeg is ready."
-            : string.Join(Environment.NewLine,
+        Status = result switch
+        {
+            { IsUsable: true } => "ffmpeg is ready.",
+            // The app's own copies are broken or missing, so installing
+            // ffmpeg separately wouldn't help: they'd still be used.
+            { IsBundled: true } => string.Join(Environment.NewLine,
+            [
+                "The ffmpeg installed with Dynamic Video Compressor isn't working:",
+                .. result.Problems.Select(problem => $"• {problem}"),
+                "",
+                "The installation looks damaged. Reinstall the app to repair it.",
+            ]),
+            _ => string.Join(Environment.NewLine,
             [
                 "Dynamic Video Compressor needs ffmpeg to compress videos:",
                 .. result.Problems.Select(problem => $"• {problem}"),
@@ -59,7 +71,8 @@ public partial class MainWindowViewModel(FfmpegCheck ffmpegCheck, QueueViewModel
                 "Install an ffmpeg build that includes ffprobe and libx264, such as the essentials build from " +
                 "gyan.dev (winget install Gyan.FFmpeg.Essentials). Make sure its bin folder is on PATH, then " +
                 "restart the app.",
-            ]);
+            ]),
+        };
         IsFfmpegReady = result.IsUsable;
     }
 

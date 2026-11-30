@@ -49,14 +49,45 @@ public class FfmpegCheckTests
     }
 
     [Fact]
-    public async Task CheckAsync_ReportsBothExecutablesMissing()
+    public async Task CheckAsync_OnPath_ReportsBothExecutablesMissing()
     {
         var missing = $"dvc-missing-{Guid.NewGuid():N}";
-        var check = new FfmpegCheck(NullLogger<FfmpegCheck>.Instance, missing, missing);
+        var check = new FfmpegCheck(NullLogger<FfmpegCheck>.Instance, new FfmpegLocation(missing, missing, IsBundled: false));
 
         var result = await check.CheckAsync(CancellationToken.None);
 
         Assert.False(result.IsUsable);
+        Assert.False(result.IsBundled);
         Assert.Equal(["ffmpeg wasn't found on PATH.", "ffprobe wasn't found on PATH."], result.Problems);
+    }
+
+    [Fact]
+    public async Task CheckAsync_Bundled_NamesTheMissingExecutablesByPath()
+    {
+        using var folder = new TempFolder();
+        var location = FfmpegLocation.InFolder(folder.Path);
+        var check = new FfmpegCheck(NullLogger<FfmpegCheck>.Instance, location);
+
+        var result = await check.CheckAsync(CancellationToken.None);
+
+        Assert.False(result.IsUsable);
+        Assert.True(result.IsBundled);
+        Assert.Equal([$"{location.FfmpegPath} is missing.", $"{location.FfprobePath} is missing."], result.Problems);
+    }
+
+    [WindowsFact]
+    public async Task CheckAsync_Bundled_ReportsAnExecutableThatIsntAProgramAsBroken()
+    {
+        using var folder = new TempFolder();
+        var location = FfmpegLocation.InFolder(folder.Path);
+        folder.File("ffmpeg.exe", "not a program");
+        folder.File("ffprobe.exe", "not a program");
+        var check = new FfmpegCheck(NullLogger<FfmpegCheck>.Instance, location);
+
+        var result = await check.CheckAsync(CancellationToken.None);
+
+        Assert.Equal(
+            [$"{location.FfmpegPath} didn't run correctly.", $"{location.FfprobePath} didn't run correctly."],
+            result.Problems);
     }
 }

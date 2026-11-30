@@ -162,7 +162,7 @@ An early version: it compresses a queue of videos one at a time, with settings y
 
 - Windows. The app is built on a cross-platform UI framework, but it hasn't been tried on macOS or Linux yet.
 - The [.NET 10 SDK](https://dotnet.microsoft.com/download), since there's no packaged build yet.
-- `ffmpeg` and `ffprobe` on PATH, built with libx264. gyan.dev's essentials build has both: `winget install Gyan.FFmpeg.Essentials`. The app checks for them at startup and says what's missing.
+- `ffmpeg` and `ffprobe`, built with libx264. Run from source, the app uses the ones on PATH. gyan.dev's essentials build has both: `winget install Gyan.FFmpeg.Essentials`. A copy of the app with an `ffmpeg` folder next to `Dvc.Desktop.exe` uses the `ffmpeg.exe` and `ffprobe.exe` in that folder instead and ignores PATH; that's how the packaged app ships them. The app checks them at startup and says what's missing, or, for the ones in its own folder, that the installation looks damaged.
 
 ### Running it
 

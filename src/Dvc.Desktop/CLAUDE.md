@@ -22,6 +22,7 @@ The template's reflection-based `ViewLocator` was left out (`-rvl`). `App` creat
 
 - `Program.cs`: the Avalonia entry point. On Windows, `Main` first puts the app in a job object (see "Killed outright"). `BuildAvaloniaApp` stays public, static and free of side effects, because IDE XAML previewers call it.
 - `App.axaml.cs`: builds the host in `OnFrameworkInitializationCompleted`, creates `MainWindow` with `MainWindowViewModel` from the container, starts the ffmpeg check and, on Windows, the sweep for leftover files (see "Killed outright"), and disposes the host when the app exits. A XAML previewer runs this without a desktop lifetime, so the host and window are only created under `IClassicDesktopStyleApplicationLifetime`.
+- `Services/FfmpegLocation.cs`: which ffmpeg and ffprobe the app runs, the bundled copies or the ones on PATH (see "ffmpeg check").
 - `Services/FfmpegCheck.cs`: the startup check (see below).
 - `Services/CompressionSettings.cs`: the user's settings as a record, with their defaults, the choices on offer, and the `CompressionRequest` they build (see "Settings").
 - `Services/SettingsStore.cs`: the settings in effect, loaded from and saved to the settings file (see "Settings").
@@ -43,7 +44,7 @@ The template's reflection-based `ViewLocator` was left out (`-rvl`). `App` creat
 - `Views/ConfirmDialog.axaml`: a small modal yes/no window, since Avalonia's MIT packages have no message box.
 - `Styles/Resources.axaml` and `Styles/AppStyles.axaml`: see "Layout and styles".
 
-Registered services: `IVideoCompressionService` → `VideoCompressionService` (from Core), `FfmpegCheck`, `CompressionRunner`, `SettingsStore`, `MainWindow`, `IVideoFilePicker` → `VideoFilePicker` and `IFolderPicker` → `FolderPicker` (both opening over `MainWindow`), `IFileManager` → `FileManager` (using `MainWindow`'s launcher), `QueueViewModel`, `SettingsViewModel` and `MainWindowViewModel`, all singletons since there's one window. `MainWindow` is in the container only so those services can get it; `App` sets its `DataContext`.
+Registered services: `FfmpegLocation` (the instance `FfmpegLocation.Find` returned), `IVideoCompressionService` → `VideoCompressionService` (from Core), `FfmpegCheck`, `CompressionRunner`, `SettingsStore`, `MainWindow`, `IVideoFilePicker` → `VideoFilePicker` and `IFolderPicker` → `FolderPicker` (both opening over `MainWindow`), `IFileManager` → `FileManager` (using `MainWindow`'s launcher), `QueueViewModel`, `SettingsViewModel` and `MainWindowViewModel`, all singletons since there's one window. `MainWindow` is in the container only so those services can get it; `App` sets its `DataContext`.
 
 ## Layout and styles
 
@@ -65,17 +66,34 @@ The app's version comes from the release tags. MinVer (a build-time package, `Pr
 
 ## ffmpeg check
 
-Like the API, the app needs `ffmpeg` and `ffprobe` on PATH, and ffmpeg needs libx264. A desktop user may have neither, and an encode without them fails with an exception that doesn't say why. So at startup, `App` starts `MainWindowViewModel.CheckFfmpegAsync`, which runs `FfmpegCheck.CheckAsync`:
+The app needs `ffmpeg` and `ffprobe`, and ffmpeg needs libx264.
+
+**Which ones.** An installed copy of the app ships its own (see "Bundled ffmpeg build") in a folder named `ffmpeg` next to its exe; run from source, it uses the ones on PATH. `App.BuildHost` calls `FfmpegLocation.Find(AppContext.BaseDirectory)` once:
+
+- If the `ffmpeg` folder exists, the app uses `ffmpeg.exe` and `ffprobe.exe` in it (`FfmpegLocation.InFolder`), and sets FFMpegCore's process-wide `GlobalFFOptions` to that folder, which is how the compression engine finds them. That happens while the host is built, before anything can encode.
+- Otherwise it's `FfmpegLocation.OnPath`, the bare names, and FFMpegCore's options are left alone, so it looks them up on PATH too.
+- The folder decides, not the files in it: an installation missing one of the exes is reported as damaged rather than quietly falling back to whatever is on PATH. The check fails such an installation, so no encode is attempted with it.
+
+The `FfmpegLocation` goes into the container, and `FfmpegCheck` checks those exact paths.
+
+**The check.** A desktop user may not have ffmpeg, and an encode without it fails with an exception that doesn't say why. So at startup, `App` starts `MainWindowViewModel.CheckFfmpegAsync`, which runs `FfmpegCheck.CheckAsync`:
 
 - `ffmpeg -hide_banner -encoders` must start, exit 0, and list `libx264`. `FfmpegCheck.HasEncoder` matches the encoder's name exactly, so a build with only `libx264rgb` doesn't pass.
 - `ffprobe -version` must start and exit 0.
 - Each run has a 15-second timeout, and the process is killed if it's still running after that.
 
-Problems come back as sentences in `FfmpegCheckResult.Problems` rather than as exceptions. The view model shows them in the window with install instructions (gyan.dev's essentials build, via `winget install Gyan.FFmpeg.Essentials`). The bare names `ffmpeg`/`ffprobe` are looked up on PATH, the same way FFMpegCore finds them. Tests pass other names to simulate missing executables.
+An executable that can't be started counts as missing only when Windows says the file or its folder doesn't exist; one that exists but isn't a valid program, or can't be opened, counts as not running correctly.
+
+Problems come back as sentences in `FfmpegCheckResult.Problems` rather than as exceptions, worded for where the exes came from (`FfmpegCheckResult.IsBundled`). The view model shows them in the window with what to do:
+
+- **On PATH:** "ffmpeg wasn't found on PATH." and the like, with install instructions (gyan.dev's essentials build, via `winget install Gyan.FFmpeg.Essentials`).
+- **Bundled:** each problem names the file by its full path ("…fmpegfprobe.exe is missing."), so a tester can say which, and the advice is that the installation looks damaged and to reinstall the app. Installing ffmpeg separately wouldn't help, since the bundled copies would still be used.
+
+Tests build an `FfmpegLocation` over missing names or a temporary folder to simulate missing or broken executables.
 
 ## Bundled ffmpeg build
 
-The installed app is meant to ship its own `ffmpeg.exe` and `ffprobe.exe`, so testers don't install ffmpeg themselves. They're a minimal build made from the recipe in `build/ffmpeg/`, rather than a prebuilt one: gyan.dev's full build is 242 MB per exe and contains around a hundred libraries, every one of whose sources the GPL would oblige us to provide. Nothing in the app uses this build yet; it still finds ffmpeg on PATH.
+The installed app is meant to ship its own `ffmpeg.exe` and `ffprobe.exe`, so testers don't install ffmpeg themselves. They're a minimal build made from the recipe in `build/ffmpeg/`, rather than a prebuilt one: gyan.dev's full build is 242 MB per exe and contains around a hundred libraries, every one of whose sources the GPL would oblige us to provide. The app uses it when it's in an `ffmpeg` folder next to its exe (see "ffmpeg check"); putting it there is the release packaging's job.
 
 **What's in it.** FFmpeg's own decoders, demuxers, filters and encoders, plus x264 (the H.264 encoder), dav1d (an AV1 decoder, since FFmpeg has none of its own) and zlib (MOV files with compressed headers, PNG-based codecs). Network protocols, capture devices, hardware acceleration, ffplay and the docs are left out. FFmpeg is configured with `--enable-gpl` for x264 but not `--enable-version3`, so the build is GPL v2 or later. Everything is linked statically and uses Windows' own threads, so the exes need only DLLs that ship with Windows; the build fails if they'd need any other.
 
@@ -165,7 +183,7 @@ The root `CLAUDE.md`'s comment rules apply. `///` goes on the public members of 
 
 `tests/Dvc.Desktop.Tests` needs no ffmpeg. It covers:
 
-- `FfmpegCheck.HasEncoder`'s parsing, and `FfmpegCheck.CheckAsync` and `MainWindowViewModel.CheckFfmpegAsync` with missing executables. The working-ffmpeg path depends on the machine, so it isn't tested.
+- `FfmpegLocation.Find`: an `ffmpeg` folder next to the app (with or without the exes in it), none, and a file of that name. `FfmpegCheck.HasEncoder`'s parsing, and `FfmpegCheck.CheckAsync` and `MainWindowViewModel.CheckFfmpegAsync` with missing executables on PATH, missing bundled ones, and (on Windows) bundled files that aren't programs, including which advice each gets. The working-ffmpeg path depends on the machine, so it isn't tested, and neither is `App` setting FFMpegCore's folder.
 - `OutputNaming`: the extension change, collision numbering, never overwriting, in a temporary folder, and which names count as temporary.
 - `CompressionRunner` and `QueueViewModel`, with a fake `IVideoCompressionService` (`TestSupport.cs`) whose probe returns a fixed source, fails, or holds until released, and whose encode writes a partial file, reports set progress, and then succeeds, throws, or holds until released or cancelled: naming, cleanup on failure and cancellation, waiting for Start, processing order, videos added during and after a run, the commands' states, pause and resume, stop now, remove, retry, clear finished, skipped files, failure messages, the close warning, probing on add (details, failing on add, waiting for a slow probe, probing once), progress reaching the item, the size change, settings and the output folder being read as each video starts, even if it then waits for its probe (the fake records each plan), a file size too small to encode, an output folder that can't be created or written to, the source's own folder, the leftover sweep (only the app's temporary files, a missing folder, an open file, and a running compression's file, which then finishes), and Show in folder (shown, the file gone, the file manager failing). Tests give the queue a `SettingsStore` over a temporary file (`TestSettings.Store`).
 - `CompressionSettings`: the defaults, the request each choice builds, including the file-size mode, and the output folder.

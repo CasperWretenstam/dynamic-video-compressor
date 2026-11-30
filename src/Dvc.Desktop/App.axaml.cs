@@ -5,6 +5,7 @@ using Dvc.Core.Compression;
 using Dvc.Desktop.Services;
 using Dvc.Desktop.ViewModels;
 using Dvc.Desktop.Views;
+using FFMpegCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -61,6 +62,17 @@ public partial class App : Application
         // output instead.
         builder.Logging.ClearProviders();
         builder.Logging.AddDebug();
+
+        // An installed copy of the app runs the ffmpeg and ffprobe installed
+        // with it, and one run from source those on PATH. FFMpegCore, which
+        // the compression engine calls ffmpeg through, reads its folder from
+        // process-wide options, so it's set before anything can encode.
+        var ffmpeg = FfmpegLocation.Find(AppContext.BaseDirectory);
+        if (ffmpeg.BundledFolder is { } folder)
+        {
+            GlobalFFOptions.Configure(new FFOptions { BinaryFolder = folder });
+        }
+        builder.Services.AddSingleton(ffmpeg);
 
         builder.Services.AddSingleton<IVideoCompressionService, VideoCompressionService>();
         builder.Services.AddSingleton<FfmpegCheck>();

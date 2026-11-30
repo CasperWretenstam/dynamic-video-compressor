@@ -15,7 +15,7 @@ public class MainWindowViewModelTests : IDisposable
         var settings = TestSettings.Store(_folder);
         var fileManager = new FakeFileManager();
         return new(
-            ffmpegCheck ?? new FfmpegCheck(NullLogger<FfmpegCheck>.Instance),
+            ffmpegCheck ?? new FfmpegCheck(NullLogger<FfmpegCheck>.Instance, FfmpegLocation.OnPath),
             new QueueViewModel(
                 new FakeFilePicker(),
                 fileManager,
@@ -29,7 +29,8 @@ public class MainWindowViewModelTests : IDisposable
     public async Task CheckFfmpegAsync_WithFfmpegMissing_SaysWhatsMissingAndWhatToInstall()
     {
         var missing = $"dvc-missing-{Guid.NewGuid():N}";
-        var viewModel = CreateViewModel(new FfmpegCheck(NullLogger<FfmpegCheck>.Instance, missing, missing));
+        var viewModel = CreateViewModel(
+            new FfmpegCheck(NullLogger<FfmpegCheck>.Instance, new FfmpegLocation(missing, missing, IsBundled: false)));
 
         await viewModel.CheckFfmpegAsync();
 
@@ -38,6 +39,22 @@ public class MainWindowViewModelTests : IDisposable
         Assert.Contains("ffmpeg wasn't found on PATH.", viewModel.Status);
         Assert.Contains("ffprobe wasn't found on PATH.", viewModel.Status);
         Assert.Contains("winget install Gyan.FFmpeg.Essentials", viewModel.Status);
+        Assert.DoesNotContain("Reinstall", viewModel.Status);
+    }
+
+    [Fact]
+    public async Task CheckFfmpegAsync_WithBundledFfmpegMissing_SaysToReinstallTheApp()
+    {
+        using var bundled = new TempFolder();
+        var location = FfmpegLocation.InFolder(bundled.Path);
+        var viewModel = CreateViewModel(new FfmpegCheck(NullLogger<FfmpegCheck>.Instance, location));
+
+        await viewModel.CheckFfmpegAsync();
+
+        Assert.False(viewModel.IsFfmpegReady);
+        Assert.Contains($"{location.FfmpegPath} is missing.", viewModel.Status);
+        Assert.Contains("The installation looks damaged. Reinstall the app to repair it.", viewModel.Status);
+        Assert.DoesNotContain("winget", viewModel.Status);
     }
 
     [Fact]

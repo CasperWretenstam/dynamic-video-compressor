@@ -8,10 +8,18 @@ namespace Dvc.Desktop.Services;
 /// Checks that the ffmpeg and ffprobe the compression engine will call are
 /// usable: both start, and ffmpeg has the libx264 encoder every encode uses.
 /// </summary>
-/// <param name="ffmpegPath">The ffmpeg executable to check; a bare name is looked up on PATH.</param>
-/// <param name="ffprobePath">The ffprobe executable to check; a bare name is looked up on PATH.</param>
-public sealed class FfmpegCheck(ILogger<FfmpegCheck> logger, string ffmpegPath = "ffmpeg", string ffprobePath = "ffprobe")
+/// <param name="location">
+/// The ffmpeg and ffprobe to check: the copies installed with the app, or the
+/// ones on PATH.
+/// </param>
+public sealed class FfmpegCheck(ILogger<FfmpegCheck> logger, FfmpegLocation location)
 {
+    // Windows' and Unix's error code for a file that doesn't exist (ENOENT).
+    private const int FileNotFound = 2;
+
+    // Windows' error code for a folder that doesn't exist.
+    private const int PathNotFound = 3;
+
     private const string RequiredEncoder = "libx264";
 
     // Both commands return in well under a second; one that hangs is treated
@@ -24,37 +32,47 @@ public sealed class FfmpegCheck(ILogger<FfmpegCheck> logger, string ffmpegPath =
     /// </summary>
     public async Task<FfmpegCheckResult> CheckAsync(CancellationToken cancellationToken)
     {
-        var ffmpegRun = RunAsync(ffmpegPath, "-hide_banner -encoders", cancellationToken);
-        var ffprobeRun = RunAsync(ffprobePath, "-version", cancellationToken);
+        logger.LogInformation(
+            "Checking {Ffmpeg} and {Ffprobe} ({Source})",
+            location.FfmpegPath, location.FfprobePath, location.IsBundled ? "installed with the app" : "on PATH");
+
+        var ffmpegRun = RunAsync(location.FfmpegPath, "-hide_banner -encoders", cancellationToken);
+        var ffprobeRun = RunAsync(location.FfprobePath, "-version", cancellationToken);
         await Task.WhenAll(ffmpegRun, ffprobeRun);
 
         List<string> problems = [];
 
-        switch (ffmpegRun.Result)
+        var ffmpegProblem = ffmpegRun.Result switch
         {
-            case { Outcome: RunOutcome.NotFound }:
-                problems.Add("ffmpeg wasn't found on PATH.");
-                break;
-            case { Outcome: RunOutcome.Failed }:
-                problems.Add("ffmpeg was found, but didn't run correctly.");
-                break;
-            case { Output: var encoders } when !HasEncoder(encoders, RequiredEncoder):
-                problems.Add($"ffmpeg was found, but it was built without {RequiredEncoder}, the H.264 encoder this app uses.");
-                break;
+            { Outcome: RunOutcome.Ran, Output: var encoders } when HasEncoder(encoders, RequiredEncoder) => null,
+            { Outcome: RunOutcome.Ran } => location.IsBundled
+                ? $"{location.FfmpegPath} was built without {RequiredEncoder}, the H.264 encoder this app uses."
+                : $"ffmpeg was found, but it was built without {RequiredEncoder}, the H.264 encoder this app uses.",
+            var run => Describe(run.Outcome, "ffmpeg", location.FfmpegPath),
+        };
+        if (ffmpegProblem is not null)
+        {
+            problems.Add(ffmpegProblem);
         }
 
-        switch (ffprobeRun.Result.Outcome)
+        if (ffprobeRun.Result.Outcome != RunOutcome.Ran)
         {
-            case RunOutcome.NotFound:
-                problems.Add("ffprobe wasn't found on PATH.");
-                break;
-            case RunOutcome.Failed:
-                problems.Add("ffprobe was found, but didn't run correctly.");
-                break;
+            problems.Add(Describe(ffprobeRun.Result.Outcome, "ffprobe", location.FfprobePath));
         }
 
-        return new FfmpegCheckResult(problems);
+        return new FfmpegCheckResult(problems, location.IsBundled);
     }
+
+    // The sentence for an executable that's missing or didn't run correctly.
+    // The bundled copies are named by their full path, so a tester can say
+    // which file is affected.
+    private string Describe(RunOutcome outcome, string name, string path) => (outcome, location.IsBundled) switch
+    {
+        (RunOutcome.NotFound, true) => $"{path} is missing.",
+        (RunOutcome.NotFound, false) => $"{name} wasn't found on PATH.",
+        (_, true) => $"{path} didn't run correctly.",
+        (_, false) => $"{name} was found, but didn't run correctly.",
+    };
 
     /// <summary>
     /// Whether the output of <c>ffmpeg -encoders</c> lists the named encoder.
@@ -91,8 +109,11 @@ public sealed class FfmpegCheck(ILogger<FfmpegCheck> logger, string ffmpegPath =
         }
         catch (Win32Exception ex)
         {
+            // A file that exists but can't be started (not a valid program,
+            // access denied) is broken rather than missing.
             logger.LogWarning(ex, "Could not start {FileName}", fileName);
-            return new RunResult(RunOutcome.NotFound, "");
+            var missing = ex.NativeErrorCode is FileNotFound or PathNotFound;
+            return new RunResult(missing ? RunOutcome.NotFound : RunOutcome.Failed, "");
         }
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -150,7 +171,12 @@ public sealed class FfmpegCheck(ILogger<FfmpegCheck> logger, string ffmpegPath =
 /// One sentence per problem found, e.g. that ffmpeg isn't on PATH. Empty when
 /// ffmpeg is usable.
 /// </param>
-public sealed record FfmpegCheckResult(IReadOnlyList<string> Problems)
+/// <param name="IsBundled">
+/// Whether the copies checked were the ones installed with the app, rather
+/// than the ones on PATH. A problem with those means the installation is
+/// damaged, not that the user needs to install ffmpeg.
+/// </param>
+public sealed record FfmpegCheckResult(IReadOnlyList<string> Problems, bool IsBundled)
 {
     /// <summary>Whether ffmpeg and ffprobe are usable for compression.</summary>
     public bool IsUsable => Problems.Count == 0;
