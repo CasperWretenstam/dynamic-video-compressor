@@ -1,0 +1,2 @@
+# The local build output, which isn't part of the recipe.
+out/
