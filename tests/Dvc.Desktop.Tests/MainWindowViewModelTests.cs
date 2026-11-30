@@ -22,7 +22,8 @@ public class MainWindowViewModelTests : IDisposable
                 new CompressionRunner(new FakeCompressionService(), NullLogger<CompressionRunner>.Instance),
                 settings,
                 NullLogger<QueueViewModel>.Instance),
-            new SettingsViewModel(settings, new FakeFolderPicker(), fileManager));
+            new SettingsViewModel(settings, new FakeFolderPicker(), fileManager),
+            fileManager);
     }
 
     [Fact]
@@ -66,5 +67,17 @@ public class MainWindowViewModelTests : IDisposable
 
         Assert.True(viewModel.Queue.IsFfmpegReady);
         Assert.True(viewModel.Queue.AddVideosCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void CreateLicences_ReadsTheLicenceFilesFromTheAppFolder()
+    {
+        var licences = Directory.CreateDirectory(Path.Combine(_folder.Path, "Licenses")).FullName;
+        File.WriteAllText(Path.Combine(licences, "LICENSE.txt"), "the terms");
+
+        var viewModel = CreateViewModel().CreateLicences(_folder.Path);
+
+        Assert.Equal(["Dynamic Video Compressor", "Third-party notices"], viewModel.Documents.Select(document => document.Title));
+        Assert.Equal("the terms", viewModel.Documents[0].Text);
     }
 }

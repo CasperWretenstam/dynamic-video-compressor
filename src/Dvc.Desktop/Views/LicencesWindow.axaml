@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Dvc.Desktop.ViewModels"
+        xmlns:services="using:Dvc.Desktop.Services"
+        x:Class="Dvc.Desktop.Views.LicencesWindow"
+        x:DataType="vm:LicencesViewModel"
+        Title="Licences"
+        Width="760" Height="600"
+        MinWidth="480" MinHeight="320"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+
+    <DockPanel Margin="{StaticResource PagePadding}">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right"
+                    Classes="accent"
+                    Content="Close"
+                    IsCancel="True"
+                    Click="OnClose" />
+            <Button DockPanel.Dock="Left"
+                    Content="Open folder"
+                    ToolTip.Tip="Show every licence file the app was installed with"
+                    Command="{Binding OpenFolderCommand}" />
+            <TextBlock Classes="danger"
+                       Margin="12,0"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap"
+                       Text="{Binding Message}" />
+        </DockPanel>
+
+        <TabControl ItemsSource="{Binding Documents}">
+            <TabControl.ItemTemplate>
+                <DataTemplate x:DataType="services:LicenceDocument">
+                    <TextBlock Text="{Binding Title}" />
+                </DataTemplate>
+            </TabControl.ItemTemplate>
+            <TabControl.ContentTemplate>
+                <DataTemplate x:DataType="services:LicenceDocument">
+                    <Border Classes="card" Margin="0,8,0,0">
+                        <ScrollViewer>
+                            <SelectableTextBlock Classes="document" Text="{Binding Text}" />
+                        </ScrollViewer>
+                    </Border>
+                </DataTemplate>
+            </TabControl.ContentTemplate>
+        </TabControl>
+    </DockPanel>
+
+</Window>

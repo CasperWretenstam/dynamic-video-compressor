@@ -216,6 +216,12 @@ Resolution and framerate are limits, never targets: a video already smaller or s
 
 **Reset to defaults** restores the table's defaults. The settings are saved as you change them, to `%AppData%\Dynamic Video Compressor\settings.json`, and are kept between runs. If that file is deleted or can't be read, the app starts from the defaults; a single setting that's no longer valid falls back to its default and the rest are kept.
 
+### Licences
+
+You may download, install and use the app for free, but not redistribute or modify it (see [LICENSE](LICENSE)). The ffmpeg that comes with it isn't covered by those terms: it's licensed under the GNU General Public License, version 2 or later, and its complete source is published alongside each release.
+
+**Licences** in the status bar shows the app's terms and the notices for the open-source components it includes. The same files are in the `Licenses` folder next to the app's exe, and the ffmpeg build's licence files are in its `ffmpeg` folder.
+
 ## Development
 
 Working on the code without Docker needs the [.NET 10 SDK](https://dotnet.microsoft.com/download), the EF Core tools (`dotnet tool install --global dotnet-ef`), and `ffmpeg`/`ffprobe` on PATH, built with libx264 (on Windows, e.g. gyan.dev's "essentials" build).

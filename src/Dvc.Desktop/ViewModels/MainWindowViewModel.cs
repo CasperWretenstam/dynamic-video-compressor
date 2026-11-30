@@ -5,9 +5,11 @@ namespace Dvc.Desktop.ViewModels;
 
 /// <summary>
 /// The main window's state: whether ffmpeg is usable, the message explaining
-/// what's missing if it isn't, the compression queue and the settings panel.
+/// what's missing if it isn't, the compression queue, the settings panel, and
+/// the licences window it opens.
 /// </summary>
-public partial class MainWindowViewModel(FfmpegCheck ffmpegCheck, QueueViewModel queue, SettingsViewModel settings)
+public partial class MainWindowViewModel(
+    FfmpegCheck ffmpegCheck, QueueViewModel queue, SettingsViewModel settings, IFileManager fileManager)
     : ObservableObject
 {
     /// <summary>The compression queue the window shows.</summary>
@@ -75,6 +77,14 @@ public partial class MainWindowViewModel(FfmpegCheck ffmpegCheck, QueueViewModel
         };
         IsFfmpegReady = result.IsUsable;
     }
+
+    /// <summary>
+    /// The state for a new licences window, read from the licence files
+    /// installed next to the app's exe.
+    /// </summary>
+    /// <param name="appFolder">The folder holding the app's own exe.</param>
+    public LicencesViewModel CreateLicences(string appFolder) =>
+        new(LicenceFiles.Load(appFolder), LicenceFiles.Folder(appFolder), fileManager);
 
     partial void OnIsFfmpegReadyChanged(bool value) => Queue.IsFfmpegReady = value;
 }
