@@ -160,7 +160,7 @@ An early version: it compresses a queue of videos one at a time, with settings y
 
 ### Installing
 
-Run `DynamicVideoCompressor-win-Setup.exe`. It asks no questions and needs no admin rights: it installs the app for your Windows user only, in `%LocalAppData%\DynamicVideoCompressor`, adds shortcuts on the Desktop and in the Start menu, and opens the app. Everything the app needs comes with it, ffmpeg included.
+Download `DynamicVideoCompressor-win-Setup.exe` from the [latest release](https://github.com/CasperWretenstam/dynamic-video-compressor/releases/latest) and run it. It asks no questions and needs no admin rights: it installs the app for your Windows user only, in `%LocalAppData%\DynamicVideoCompressor`, adds shortcuts on the Desktop and in the Start menu, and opens the app. Everything the app needs comes with it, ffmpeg included.
 
 The installer isn't signed, so the first time Windows may say "Windows protected your PC". Click **More info**, then **Run anyway**.
 
