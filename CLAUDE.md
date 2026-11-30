@@ -23,9 +23,11 @@ Requires the .NET 10 SDK, and real `ffmpeg`/`ffprobe` binaries on PATH (see "Ext
 - `scripts/` — PowerShell tooling for checking and poking at a running API instance (see `src/Dvc.Api/CLAUDE.md`).
 - `Directory.Build.props`, `Directory.Packages.props` — build settings and package versions shared by every project (see "Conventions").
 - `Dockerfile`, `docker-compose.yml` — the API's container image (see `src/Dvc.Api/CLAUDE.md`).
+- `build/ffmpeg/` — the recipe for the ffmpeg build the desktop app bundles (see "Bundled ffmpeg build" in `src/Dvc.Desktop/CLAUDE.md`).
+- `.github/workflows/` — GitHub Actions workflows.
 - `DynamicVideoCompressor.slnx` — the solution.
 
-No CI config exists yet.
+The only CI so far is `.github/workflows/ffmpeg.yml`, which builds and publishes the desktop app's ffmpeg. Nothing builds or tests the .NET projects in CI yet.
 
 ## Commands
 
@@ -64,4 +66,4 @@ Running the API and managing its database migrations: see "Commands" in `src/Dvc
 
 ## External dependency: FFmpeg
 
-FFMpegCore (the NuGet package, referenced by `Dvc.Core`) is a thin C# wrapper around the ffmpeg/ffprobe CLI — it contains no codec logic itself and does no encoding in-process. The real binaries must be installed separately and discoverable on PATH; they're intentionally never committed (large, platform-specific, frequently updated). They also need to be a build compiled with libx264 support (e.g. gyan.dev's "essentials"/"full" builds), since `Dvc.Core`'s `VideoCompressionService` hardcodes `VideoCodec.LibX264` — a minimal/LGPL-only ffmpeg build will fail at encode time. The API's Docker image bundles a suitable build (see `src/Dvc.Api/CLAUDE.md`); the desktop app checks for one at startup (see `src/Dvc.Desktop/CLAUDE.md`).
+FFMpegCore (the NuGet package, referenced by `Dvc.Core`) is a thin C# wrapper around the ffmpeg/ffprobe CLI — it contains no codec logic itself and does no encoding in-process. The real binaries must be installed separately and discoverable on PATH; they're intentionally never committed (large, platform-specific, frequently updated). They also need to be a build compiled with libx264 support (e.g. gyan.dev's "essentials"/"full" builds), since `Dvc.Core`'s `VideoCompressionService` hardcodes `VideoCodec.LibX264` — an LGPL-only ffmpeg build (one configured without `--enable-gpl`) will fail at encode time. The API's Docker image bundles a suitable build (see `src/Dvc.Api/CLAUDE.md`); the desktop app checks for one at startup (see `src/Dvc.Desktop/CLAUDE.md`). The ffmpeg the desktop app will ship with is built from the recipe in `build/ffmpeg/` and published as a GitHub Release, never committed either.
