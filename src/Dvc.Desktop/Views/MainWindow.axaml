@@ -56,7 +56,15 @@
                 <SelectableTextBlock Classes="secondary"
                                      DockPanel.Dock="Right"
                                      Margin="12,0,0,0"
+                                     VerticalAlignment="Center"
                                      Text="{Binding Version, StringFormat='Version {0}'}" />
+                <!-- The installer shows no licence page, so the terms and
+                     notices are reachable from here. -->
+                <HyperlinkButton Classes="statusLink"
+                                 DockPanel.Dock="Right"
+                                 Margin="12,0,0,0"
+                                 Content="Licences"
+                                 Click="OnShowLicences" />
                 <TextBlock Classes="secondary"
                            Text="{Binding Queue.Summary}"
                            TextTrimming="CharacterEllipsis" />

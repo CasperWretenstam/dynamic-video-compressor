@@ -31,4 +31,12 @@
     <ProjectReference Include="..\Dvc.Core\Dvc.Core.csproj" />
   </ItemGroup>
 
+  <!-- The app's terms (the repository's LICENSE) and the third-party
+       notices go in a Licenses folder next to the exe, where the licences
+       window reads them. -->
+  <ItemGroup>
+    <None Update="Licenses\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\LICENSE" Link="Licenses\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

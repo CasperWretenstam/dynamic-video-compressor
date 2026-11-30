@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Dvc.Desktop.ViewModels;
 
@@ -41,6 +42,19 @@ public partial class MainWindow : Window
         // An item from a remote or virtual location has no local path for
         // ffmpeg to read.
         viewModel.Queue.AddVideos(items.Select(item => item.TryGetLocalPath()).OfType<string>());
+    }
+
+    // The licences window reads the licence files installed next to the
+    // app's exe each time it opens.
+    private async void OnShowLicences(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        var window = new LicencesWindow { DataContext = viewModel.CreateLicences(AppContext.BaseDirectory) };
+        await window.ShowDialog(this);
     }
 
     // Closing with videos waiting or one being compressed asks first. If the

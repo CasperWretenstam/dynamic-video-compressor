@@ -27,13 +27,15 @@ The template's reflection-based `ViewLocator` was left out (`-rvl`). `App` creat
 - `Services/CompressionSettings.cs`: the user's settings as a record, with their defaults, the choices on offer, and the `CompressionRequest` they build (see "Settings").
 - `Services/SettingsStore.cs`: the settings in effect, loaded from and saved to the settings file (see "Settings").
 - `Services/CompressionRunner.cs`: probes a video (`ProbeAsync`, giving a `SourceVideo`), then compresses it (`CompressAsync`) into the output folder its settings name: plan, encode to a temporary file, move it to its final name.
+- `Services/LicenceFiles.cs`: reads the licence files installed in the `Licenses` folder next to the exe (see "Licences").
 - `Services/AppVersion.cs`: the app's version, as set at build time from its release tag (see "Version").
 - `Services/OutputNaming.cs`: output and temporary file names, recognising a temporary name, and the never-overwrite move.
 - `Services/KillOnCloseJob.cs`: a Windows job object that kills the processes in it when it's closed (see "Killed outright"). Its Windows API calls are source-generated (`LibraryImport`), which is why the project allows unsafe code.
 - `Services/VideoFilePicker.cs`: `IVideoFilePicker` and its Avalonia implementation, the system's multi-file picker. The view model only sees the interface, so tests swap in a fake.
 - `Services/FolderPicker.cs`: `IFolderPicker` and its Avalonia implementation, the system's folder picker, for choosing the output folder.
 - `Services/FileManager.cs`: `IFileManager` and its implementation, which opens a folder, or shows a file selected, in the system's file manager (see "Output folder").
-- `ViewModels/MainWindowViewModel.cs`: the main window's state: whether ffmpeg is ready, the message shown until it is, the queue (`Queue`), the settings panel (`Settings`) and whether it's open, and the app's version (`Version`). It passes ffmpeg's readiness on to the queue.
+- `ViewModels/MainWindowViewModel.cs`: the main window's state: whether ffmpeg is ready, the message shown until it is, the queue (`Queue`), the settings panel (`Settings`) and whether it's open, the app's version (`Version`), and the licences window's view model (`CreateLicences`). It passes ffmpeg's readiness on to the queue.
+- `ViewModels/LicencesViewModel.cs`: the licences window's documents and its Open folder command.
 - `ViewModels/SettingsViewModel.cs`: the settings panel's choices (`SettingOption<T>` lists), the ones picked, saving on change, and Reset to defaults.
 - `ViewModels/QueueViewModel.cs`: the compression queue and its commands (see "The queue").
 - `ViewModels/QueueItemViewModel.cs`: one video in the queue: its path, `QueueItemStatus`, probed details, progress and the outcome text.
@@ -41,16 +43,18 @@ The template's reflection-based `ViewLocator` was left out (`-rvl`). `App` creat
 - `Views/MainWindow.axaml`: the window: the toolbar, the ffmpeg and skipped-files messages, the queue and the status bar. Its code-behind handles dropped files and asks before closing with work left (see "Closing with work left").
 - `Views/QueueView.axaml`: the queue list, or the drop area while it's empty. Its data context is the `QueueViewModel`.
 - `Views/SettingsView.axaml`: the settings panel. Its data context is the `SettingsViewModel`.
+- `Views/LicencesWindow.axaml`: the licences window, opened from the status bar (see "Licences").
 - `Views/ConfirmDialog.axaml`: a small modal yes/no window, since Avalonia's MIT packages have no message box.
 - `Styles/Resources.axaml` and `Styles/AppStyles.axaml`: see "Layout and styles".
+- `Licenses/`: the third-party notices, copied next to the exe with the repository's `LICENSE` (see "Licences").
 
 Registered services: `FfmpegLocation` (the instance `FfmpegLocation.Find` returned), `IVideoCompressionService` → `VideoCompressionService` (from Core), `FfmpegCheck`, `CompressionRunner`, `SettingsStore`, `MainWindow`, `IVideoFilePicker` → `VideoFilePicker` and `IFolderPicker` → `FolderPicker` (both opening over `MainWindow`), `IFileManager` → `FileManager` (using `MainWindow`'s launcher), `QueueViewModel`, `SettingsViewModel` and `MainWindowViewModel`, all singletons since there's one window. `MainWindow` is in the container only so those services can get it; `App` sets its `DataContext`.
 
 ## Layout and styles
 
-One window: a toolbar along the top, the queue filling the middle, the settings panel (`SettingsView`, 300 wide) to its right, and a status bar along the bottom: the queue's summary (`QueueViewModel.Summary`), with the app's version at its right end. The **Settings** toggle at the toolbar's right end shows or hides the panel (`MainWindowViewModel.IsSettingsOpen`, open at start and not remembered). Each region gets its own view and view model as it grows, so it can be moved without rewriting its logic; the toolbar is still part of `MainWindow.axaml`, bound to the queue's commands.
+One window: a toolbar along the top, the queue filling the middle, the settings panel (`SettingsView`, 300 wide) to its right, and a status bar along the bottom: the queue's summary (`QueueViewModel.Summary`), with a **Licences** link and the app's version at its right end. The **Settings** toggle at the toolbar's right end shows or hides the panel (`MainWindowViewModel.IsSettingsOpen`, open at start and not remembered). Each region gets its own view and view model as it grows, so it can be moved without rewriting its logic; the toolbar is still part of `MainWindow.axaml`, bound to the queue's commands.
 
-Views don't set colours, spacing or fonts themselves. They name what an element is with a style class (`Border.bar`, `Border.panel`, `Border.card`, `Border.warning`, `Border.dropZone`, `TextBlock.title`/`secondary`/`success`/`danger`), and `Styles/AppStyles.axaml` decides how that looks. The values those styles use live in `Styles/Resources.axaml`: the app's colours, in a light and a dark version (`ThemeDictionaries`, picked to match the system theme, since `App.axaml` requests the `Default` variant), and spacing (`PagePadding`, `ControlSpacing` and so on). Restyling the app means changing those two files.
+Views don't set colours, spacing or fonts themselves. They name what an element is with a style class (`Border.bar`, `Border.panel`, `Border.card`, `Border.warning`, `Border.dropZone`, `TextBlock.title`/`secondary`/`success`/`danger`, `SelectableTextBlock.document`, `HyperlinkButton.statusLink`), and `Styles/AppStyles.axaml` decides how that looks. The values those styles use live in `Styles/Resources.axaml`: the app's colours, in a light and a dark version (`ThemeDictionaries`, picked to match the system theme, since `App.axaml` requests the `Default` variant), and spacing (`PagePadding`, `ControlSpacing` and so on). Restyling the app means changing those two files.
 
 Text is English only and written directly in the views and view models; there are no resource strings.
 
@@ -102,6 +106,22 @@ The installed app is meant to ship its own `ffmpeg.exe` and `ffprobe.exe`, so te
 **Publishing.** `.github/workflows/ffmpeg.yml` builds on every pull request that touches the recipe, keeping the result as a workflow artifact for 30 days. Run by hand on `main`, it also publishes a GitHub Release tagged `ffmpeg/<version>-<revision>` with the three files. It's marked as a pre-release, which Velopack's GitHub update source skips unless asked for pre-releases, so it's never taken for a version of the app, and never shows as the repository's latest release. Publishing the same version and revision twice fails.
 
 **Updating a component.** Change its version and checksum in `versions.sh` (take the checksum from the publisher, or from a download whose signature has been checked: FFmpeg's and zlib's `.asc` files), set `BUILD_REVISION` back to 1 for a new FFmpeg version or raise it for any other change, and check the new build the way the first one was checked: the formats the app accepts decode, both encode modes work through `CompressionRunner`, ffmpeg's log lists the CPU capabilities (AVX2 and others, which shows x264's assembly is in), and encoding is as fast as before.
+
+## Licences
+
+The repository's `LICENSE` covers both the source (visible for viewing only) and the app: anyone may download it from the GitHub Releases, install it and use it for free, but not redistribute or modify it. The bundled ffmpeg is excluded from those terms, since it's under the GPL and its recipients may pass it on.
+
+**What ships.** The build copies these into a `Licenses` folder next to the exe (`Dvc.Desktop.csproj`), so the published app and the installer carry them:
+
+- `LICENSE.txt`: the repository's `LICENSE`.
+- `THIRD-PARTY-NOTICES.txt`, written by hand: the FFmpeg notice (what the build contains, that it's GPL v2 or later, where its licence files are and where its source is published), then each component the app ships code from, with its licence and copyright, and the MIT licence text once at the end. ANGLE's BSD text is in full.
+- `dotnet-runtime.txt`, `skiasharp-harfbuzzsharp.txt` and `communitytoolkit-mvvm.txt`: those packages' own third-party notices, copied unchanged from the NuGet packages (Microsoft.Extensions.Hosting's for .NET, since Microsoft.Extensions and the runtime come from the same repository).
+
+The ffmpeg build's own licence files (the GPL v2, dav1d's and zlib's licences, `BUILDINFO.txt`) go in the `ffmpeg` folder with the exes, which is the release packaging's job. The GPL also asks for the build's source to go with it: the release workflow attaches the `-source.tar` to every app release.
+
+**The licences window.** **Licences** in the status bar (`MainWindow.OnShowLicences`) opens `LicencesWindow` as a modal dialog, with a tab each for `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`, read from disk each time it opens (`LicenceFiles.Load`), so it shows exactly what was installed. A file that can't be read shows a sentence saying so instead. **Open folder** opens the `Licenses` folder in the file manager. The text is in a monospace font (`SelectableTextBlock.document`), since the files line their columns up with spaces.
+
+**Keeping the notices complete.** `LicenceFilesTests.TheNoticesNameEveryPackageTheAppShips` reads the app's `Dvc.Desktop.deps.json` and fails if a package the app ships code from isn't named in `THIRD-PARTY-NOTICES.txt` (by its own name or a shorter prefix, such as "Avalonia" for `Avalonia.Win32`). When it fails after adding or upgrading a package, check the package's licence (its `.nuspec` and any licence or notices file in it) and add a section; a package with its own notices file gets that copied into `Licenses/`. Upgrading a package that's already listed means checking that its licence and copyright haven't changed, and refreshing a copied notices file.
 
 ## The queue
 
@@ -191,6 +211,7 @@ The root `CLAUDE.md`'s comment rules apply. `///` goes on the public members of 
 - `SettingsViewModel`: the choices and their labels, showing saved settings, saving on change, the file-size mode, an empty or invalid MB box, Reset to defaults, and the output folder (Change…, cancelling, picking the default, Use default, and Open, including a folder that can't be created). Everything up to a held probe or encode runs synchronously, so most tests need no waiting; tests that release or cancel one, or wait for a progress report (`Progress<T>` posts to the thread pool without a UI thread), poll with `Wait.UntilAsync`.
 - `QueueItemViewModel.ReportProgress`: percentages, stages, unknown duration and the time remaining, including after a redo.
 - `DisplayText`: file sizes, durations, source details, size changes and the time remaining.
+- `LicenceFiles` and `LicencesViewModel`: reading both files, missing files, the files the build ships, every shipped package named in the notices, and Open folder (opened, a missing folder, the file manager failing).
 - `AppVersion`: leaving out build metadata, a missing version, and that the build's own version is a plain semantic version.
 - `KillOnCloseJob`: closing a job kills the processes in it, and only those, with `ping.exe` as a long-running process. Tests of Windows-only behaviour use `[WindowsFact]` (`TestSupport.cs`), which skips them elsewhere. No test puts the test process itself in a job, since closing that job would kill the test run.
 

@@ -1,3 +1,15 @@
 Copyright (c) 2026 Casper Wretenstam. All rights reserved.
 
+SOURCE CODE
+
 This source code is made visible for viewing only. No permission is granted to use, copy, modify, merge, publish, distribute, sublicense, or sell it or any part of it.
+
+THE DESKTOP APP
+
+You may download the Dynamic Video Compressor desktop app from this repository's GitHub Releases, install it, and use it, free of charge. You may not redistribute the app, in whole or in part, or modify it.
+
+The app is provided "as is", without warranty of any kind, express or implied. In no event shall the author be liable for any claim, damages or other liability arising from the app or its use.
+
+THIRD-PARTY COMPONENTS
+
+The app includes components by other authors. They are covered by their own licences, listed in THIRD-PARTY-NOTICES.txt, and not by the terms above. In particular, the FFmpeg build in the app's ffmpeg folder is licensed under the GNU General Public License, version 2 or later: you may copy, modify and redistribute it under that licence.

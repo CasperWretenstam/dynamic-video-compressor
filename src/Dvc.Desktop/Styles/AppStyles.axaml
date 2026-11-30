@@ -43,6 +43,20 @@
         <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
     </Style>
 
+    <!-- A link in the status bar, sized to sit level with its text. -->
+    <Style Selector="HyperlinkButton.statusLink">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- A plain-text document laid out with spaces and fixed line breaks,
+         such as a licence file, so its columns line up. -->
+    <Style Selector="SelectableTextBlock.document">
+        <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
     <Style Selector="TextBlock.title">
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>

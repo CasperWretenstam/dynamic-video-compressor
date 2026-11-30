@@ -1,0 +1,198 @@
+THIRD-PARTY NOTICES
+
+Dynamic Video Compressor includes software by other authors, listed below
+with their licences. These components are covered by their own licences,
+not by the app's terms in LICENSE.txt.
+
+Files in this folder:
+  LICENSE.txt                  the app's own terms
+  THIRD-PARTY-NOTICES.txt      this file
+  dotnet-runtime.txt           notices for .NET and Microsoft.Extensions
+  skiasharp-harfbuzzsharp.txt  notices for the native libraries of
+                               SkiaSharp and HarfBuzzSharp
+  communitytoolkit-mvvm.txt    notices for the .NET Community Toolkit
+
+The FFmpeg build's own licence files are in the app's ffmpeg folder.
+
+
+================================================================================
+FFmpeg
+================================================================================
+
+The app runs ffmpeg.exe and ffprobe.exe from its ffmpeg folder as separate
+programs. They are a build of FFmpeg (https://ffmpeg.org) with:
+
+  x264   H.264 encoder   https://code.videolan.org/videolan/x264
+  dav1d  AV1 decoder     https://code.videolan.org/videolan/dav1d
+  zlib   compression     https://zlib.net
+
+This build is free software, licensed under the GNU General Public License,
+version 2 or later, because it includes x264. You may copy, modify and
+redistribute it under that licence; the app's own terms don't restrict it.
+dav1d is under the BSD 2-clause licence and zlib under the zlib licence.
+
+In the ffmpeg folder:
+  LICENSE.txt        the GNU General Public License, version 2
+  LICENSE.dav1d.txt  dav1d's licence and copyright notice
+  LICENSE.zlib.txt   zlib's licence and copyright notice
+  BUILDINFO.txt      the exact versions and configuration of this build
+
+The complete corresponding source code of this build, and the recipe that
+built it, are published as ffmpeg-<version>-source.tar alongside each
+release of the app:
+https://github.com/CasperWretenstam/dynamic-video-compressor/releases
+
+
+================================================================================
+.NET and Microsoft.Extensions
+================================================================================
+
+The .NET runtime, Microsoft.Extensions.* (Hosting, DependencyInjection,
+Logging, Configuration, Options and their dependencies) and
+System.Diagnostics.EventLog.
+https://github.com/dotnet/runtime
+
+Copyright (c) .NET Foundation and Contributors
+Licensed under the MIT License (below). Third-party notices for the
+components they include are in dotnet-runtime.txt.
+
+
+================================================================================
+Avalonia
+================================================================================
+
+The Avalonia UI framework (Avalonia and its Avalonia.* packages).
+https://github.com/AvaloniaUI/Avalonia
+
+Copyright (c) The AvaloniaUI Project
+Licensed under the MIT License (below).
+
+
+================================================================================
+ANGLE
+================================================================================
+
+The OpenGL ES implementation Avalonia renders with on Windows
+(av_libglesv2.dll, from Avalonia.Angle.Windows.Natives).
+https://chromium.googlesource.com/angle/angle
+
+Copyright 2018 The ANGLE Project Authors.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+    Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+    Redistributions in binary form must reproduce the above
+    copyright notice, this list of conditions and the following
+    disclaimer in the documentation and/or other materials provided
+    with the distribution.
+
+    Neither the name of TransGaming Inc., Google Inc., 3DLabs Inc.
+    Ltd., nor the names of their contributors may be used to endorse
+    or promote products derived from this software without specific
+    prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+
+================================================================================
+SkiaSharp and HarfBuzzSharp
+================================================================================
+
+The 2D graphics and text shaping libraries Avalonia draws with, including
+their native libraries (libSkiaSharp.dll, libHarfBuzzSharp.dll).
+https://github.com/mono/SkiaSharp
+
+Copyright (c) 2015-2016 Xamarin, Inc.
+Copyright (c) 2017-2018 Microsoft Corporation.
+Licensed under the MIT License (below). The native libraries include Skia,
+HarfBuzz and other projects, whose notices are in
+skiasharp-harfbuzzsharp.txt.
+
+
+================================================================================
+.NET Community Toolkit (CommunityToolkit.Mvvm)
+================================================================================
+
+https://github.com/CommunityToolkit/dotnet
+
+Copyright (c) .NET Foundation and Contributors
+Licensed under the MIT License (below). Third-party notices for the code it
+includes are in communitytoolkit-mvvm.txt.
+
+
+================================================================================
+FFMpegCore and Instances
+================================================================================
+
+The .NET wrapper the app runs ffmpeg through, and the process library it
+uses.
+https://github.com/rosenbjerg/FFMpegCore
+https://github.com/rosenbjerg/Instances
+
+FFMpegCore: Copyright (c) Malte Rosenbjerg, Vlad Jerca and Max Bagryantsev
+Instances: Copyright (c) Rosenbjerg Softworks
+Licensed under the MIT License (below).
+
+
+================================================================================
+MicroCom.Runtime
+================================================================================
+
+Used by Avalonia for COM interop.
+
+Copyright 2021 (c) Nikita Tsukanov
+Licensed under the MIT License (below).
+
+
+================================================================================
+Tmds.DBus.Protocol
+================================================================================
+
+Used by Avalonia on Linux to talk to D-Bus.
+https://github.com/tmds/Tmds.DBus
+
+Copyright (c) Tom Deseyn
+Licensed under the MIT License (below).
+
+
+================================================================================
+The MIT License
+================================================================================
+
+The components above that are licensed under the MIT License are each
+covered by the following text, together with that component's copyright
+notice.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

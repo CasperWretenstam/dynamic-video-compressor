@@ -21,6 +21,7 @@ Requires the .NET 10 SDK, and real `ffmpeg`/`ffprobe` binaries on PATH (see "Ext
 - `src/Dvc.Core`, `src/Dvc.Api`, `src/Dvc.Desktop` — the projects above.
 - `tests/Dvc.Core.Tests`, `tests/Dvc.Api.Tests`, `tests/Dvc.Desktop.Tests` — one xUnit test project per project; each project's `CLAUDE.md` says what its tests cover.
 - `scripts/` — PowerShell tooling for checking and poking at a running API instance (see `src/Dvc.Api/CLAUDE.md`).
+- `LICENSE` — the terms for the source (viewing only) and for the desktop app (free to install and use, not to redistribute or modify); the bundled ffmpeg is excluded, being GPL. See "Licences" in `src/Dvc.Desktop/CLAUDE.md`.
 - `Directory.Build.props`, `Directory.Packages.props` — build settings and package versions shared by every project (see "Conventions").
 - `Dockerfile`, `docker-compose.yml` — the API's container image (see `src/Dvc.Api/CLAUDE.md`).
 - `build/ffmpeg/` — the recipe for the ffmpeg build the desktop app bundles (see "Bundled ffmpeg build" in `src/Dvc.Desktop/CLAUDE.md`).
