@@ -62,7 +62,7 @@ jobs:
           name="${FFMPEG_VERSION}-${BUILD_REVISION}"
           notes="FFmpeg ${FFMPEG_VERSION} (build revision ${BUILD_REVISION}) for 64-bit Windows, as bundled with the desktop app. It isn't a release of the app itself.
 
-          - \`ffmpeg-${name}-win64.zip\`: \`ffmpeg.exe\` and \`ffprobe.exe\`, the GPL v2 text, and \`BUILDINFO.txt\` (components, configuration, toolchain).
+          - \`ffmpeg-${name}-win64.zip\`: \`ffmpeg.exe\` and \`ffprobe.exe\`, the licence texts (the GPL v2, plus dav1d's and zlib's), and \`BUILDINFO.txt\` (components, configuration, toolchain).
           - \`ffmpeg-${name}-source.tar\`: the complete source of every component, and the recipe that built it.
           - \`SHA256SUMS\`: checksums of both.
 

@@ -23,7 +23,8 @@
 #
 # Writes to the folder given as the first argument (default /out):
 #   ffmpeg-<version>-<revision>-win64.zip   ffmpeg.exe and ffprobe.exe in
-#                                           bin/, the GPL v2 text and BUILDINFO.txt
+#                                           bin/, the licence texts and
+#                                           BUILDINFO.txt
 #   ffmpeg-<version>-<revision>-source.tar  the source archive of each component
 #                                           and this recipe
 #   SHA256SUMS                              checksums of the two files above
@@ -133,7 +134,12 @@ step "Packaging"
 package=$work/$name-win64
 mkdir -p "$package/bin"
 cp "$ffmpeg_src/ffmpeg.exe" "$ffmpeg_src/ffprobe.exe" "$package/bin/"
+# The GPL v2 covers the build as a whole. dav1d's BSD licence asks for its
+# copyright notice to go with every binary copy, so its text goes in too, and
+# zlib's alongside it for completeness.
 cp "$ffmpeg_src/COPYING.GPLv2" "$package/LICENSE.txt"
+cp "$src/dav1d-${DAV1D_VERSION}/COPYING" "$package/LICENSE.dav1d.txt"
+cp "$src/zlib-${ZLIB_VERSION}/LICENSE" "$package/LICENSE.zlib.txt"
 
 configuration=$(sed -n 's/^#define FFMPEG_CONFIGURATION "\(.*\)"$/\1/p' "$ffmpeg_src/config.h")
 x264_build=$(sed -n 's/^#define X264_POINTVER "\(.*\)"$/\1/p' "$src/x264/x264_config.h")
@@ -143,6 +149,9 @@ x264_build=$(sed -n 's/^#define X264_POINTVER "\(.*\)"$/\1/p' "$src/x264/x264_co
     echo "This build is free software, licensed under the GNU General Public License,"
     echo "version 2 or later (LICENSE.txt). Its complete source code, and the recipe that"
     echo "built it, are in ${name}-source.tar, published alongside it."
+    echo
+    echo "It includes dav1d and zlib, whose own licences and copyright notices are in"
+    echo "LICENSE.dav1d.txt and LICENSE.zlib.txt."
     echo
     echo "Components:"
     component() { printf '  %-7s %-20s %-41s %s\n' "$@"; }
