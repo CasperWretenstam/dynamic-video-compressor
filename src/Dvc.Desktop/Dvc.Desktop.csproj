@@ -25,6 +25,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="MinVer" PrivateAssets="All" />
+    <PackageReference Include="Velopack" />
   </ItemGroup>
 
   <ItemGroup>

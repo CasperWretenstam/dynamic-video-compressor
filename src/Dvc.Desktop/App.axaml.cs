@@ -37,6 +37,10 @@ public partial class App : Application
             // throwing, so nothing is lost by not awaiting it.
             _ = viewModel.CheckFfmpegAsync();
 
+            // An installed copy looks for a newer release once per start and
+            // downloads it in the background. Failures are only logged.
+            _ = viewModel.CheckForUpdateAsync();
+
             // A compression cut short by the app being killed leaves its
             // unfinished file in the output folder. Only on Windows, which
             // refuses to delete a file that's still open: that keeps a file
@@ -77,6 +81,7 @@ public partial class App : Application
         builder.Services.AddSingleton<IVideoCompressionService, VideoCompressionService>();
         builder.Services.AddSingleton<FfmpegCheck>();
         builder.Services.AddSingleton<CompressionRunner>();
+        builder.Services.AddSingleton<IAppUpdater, VelopackUpdater>();
         builder.Services.AddSingleton<SettingsStore>();
         builder.Services.AddSingleton<MainWindow>();
         // The pickers open over the main window, and its launcher opens

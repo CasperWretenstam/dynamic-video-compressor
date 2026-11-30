@@ -156,19 +156,36 @@ The container runs as a non-root user (UID 1654), and `/data` is the only place 
 
 ## Desktop app
 
-An early version: it compresses a queue of videos one at a time, with settings you choose.
+An early version: it compresses a queue of videos one at a time, with settings you choose. It runs on 64-bit Windows; it's built on a cross-platform UI framework, but it hasn't been tried on macOS or Linux yet.
 
-### Prerequisites
+### Installing
 
-- Windows. The app is built on a cross-platform UI framework, but it hasn't been tried on macOS or Linux yet.
-- The [.NET 10 SDK](https://dotnet.microsoft.com/download), since there's no packaged build yet.
+Run `DynamicVideoCompressor-win-Setup.exe`. It asks no questions and needs no admin rights: it installs the app for your Windows user only, in `%LocalAppData%\DynamicVideoCompressor`, adds shortcuts on the Desktop and in the Start menu, and opens the app. Everything the app needs comes with it, ffmpeg included.
+
+The installer isn't signed, so the first time Windows may say "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+### Updating
+
+Each time it starts, the installed app checks for a newer release and downloads it in the background. When it's ready, a banner says so: **Restart now** installs it and opens the app again, and otherwise it's installed the next time the app starts. If a video is being compressed or waiting, Restart now asks first, since updating stops the compression and empties the queue. Your settings and compressed videos are kept. If the check fails (no internet connection, say), nothing is shown, and the app tries again at its next start.
+
+### Uninstalling
+
+Uninstall it like any other app: **Settings** > **Apps** > **Installed apps** > **Dynamic Video Compressor** > **Uninstall**. That removes the app and its shortcuts, but keeps your settings (`%AppData%\Dynamic Video Compressor`) and your compressed videos. Delete that folder too to remove everything.
+
+### Running from source
+
+Instead of installing it, you can run the app from a clone of this repository. That needs:
+
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download).
 - `ffmpeg` and `ffprobe`, built with libx264. Run from source, the app uses the ones on PATH. gyan.dev's essentials build has both: `winget install Gyan.FFmpeg.Essentials`. A copy of the app with an `ffmpeg` folder next to `Dvc.Desktop.exe` uses the `ffmpeg.exe` and `ffprobe.exe` in that folder instead and ignores PATH; that's how the packaged app ships them. The app checks them at startup and says what's missing, or, for the ones in its own folder, that the installation looks damaged.
-
-### Running it
 
 ```bash
 dotnet run --project src/Dvc.Desktop
 ```
+
+A copy run from source doesn't update itself.
+
+### Using it
 
 Click **Add videos** and pick one or more videos (`.mp4`, `.mov`, `.mkv`, `.avi`, `.webm`, `.flv`, `.wmv` or `.m4v`), or drag them onto the window. They join the queue, and nothing is compressed until you click **Start**, so you can check the settings first. The videos are then compressed one at a time, in the order added. Videos added while the queue is running join in; once it has finished, newly added videos wait for **Start** again.
 

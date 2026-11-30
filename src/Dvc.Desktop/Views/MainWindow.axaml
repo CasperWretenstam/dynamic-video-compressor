@@ -80,6 +80,22 @@
         </Border>
 
         <DockPanel Margin="{StaticResource PagePadding}">
+            <!-- A newer release, downloaded and ready to install. -->
+            <Border Classes="info"
+                    DockPanel.Dock="Top"
+                    Margin="0,0,0,12"
+                    IsVisible="{Binding UpdateMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock Text="{Binding UpdateMessage}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center" />
+                    <Button Grid.Column="1"
+                            Classes="accent"
+                            Content="Restart now"
+                            Click="OnRestartToUpdate" />
+                </Grid>
+            </Border>
+
             <!-- Until ffmpeg is ready: the check running, or what's missing. -->
             <Border Classes="warning"
                     DockPanel.Dock="Top"

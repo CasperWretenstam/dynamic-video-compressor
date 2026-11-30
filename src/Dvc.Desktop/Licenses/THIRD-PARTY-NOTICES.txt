@@ -151,6 +151,18 @@ Licensed under the MIT License (below).
 
 
 ================================================================================
+Velopack
+================================================================================
+
+The installer and updater: Velopack, the library the app checks for and
+installs updates with, and its Setup.exe and Update.exe.
+https://github.com/velopack/velopack
+
+Copyright (c) Velopack Ltd.
+Licensed under the MIT License (below).
+
+
+================================================================================
 MicroCom.Runtime
 ================================================================================
 

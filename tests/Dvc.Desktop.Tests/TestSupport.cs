@@ -158,6 +158,21 @@ internal sealed class FakeFolderPicker(string? folder = null) : IFolderPicker
 
 // Records what it was asked to show or open, and reports success unless
 // told to fail.
+// Stands in for the Velopack updater: offers whatever version the test set,
+// and counts the installs asked for instead of ending the test run.
+internal sealed class FakeAppUpdater : IAppUpdater
+{
+    public string? NewerVersion { get; set; }
+
+    public int Installs { get; private set; }
+
+    public bool IsInstalled => true;
+
+    public Task<string?> DownloadNewerVersionAsync(CancellationToken cancellationToken) => Task.FromResult(NewerVersion);
+
+    public void InstallAndRestart() => Installs++;
+}
+
 internal sealed class FakeFileManager : IFileManager
 {
     public List<string> ShownFiles { get; } = [];

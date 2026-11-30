@@ -20,6 +20,7 @@ public sealed partial class KillOnCloseJob : IDisposable
 {
     private const int JobObjectExtendedLimitInformationClass = 9;
     private const uint JobObjectLimitKillOnJobClose = 0x2000;
+    private const uint JobObjectLimitSilentBreakawayOk = 0x1000;
 
     // The job holding the app's own process. Closing it would kill the app,
     // so it's kept open, and reachable so it's never finalized, for the rest
@@ -43,20 +44,18 @@ public sealed partial class KillOnCloseJob : IDisposable
             throw new Win32Exception(error);
         }
 
-        var limits = new JobObjectExtendedLimitInformation
+        var job = new KillOnCloseJob(handle);
+        try
         {
-            BasicLimitInformation = new JobObjectBasicLimitInformation { LimitFlags = JobObjectLimitKillOnJobClose },
-        };
-        if (!SetInformationJobObject(
-                handle, JobObjectExtendedLimitInformationClass, limits,
-                (uint)Marshal.SizeOf<JobObjectExtendedLimitInformation>()))
+            job.SetLimits(JobObjectLimitKillOnJobClose);
+        }
+        catch
         {
-            var error = Marshal.GetLastPInvokeError();
-            handle.Dispose();
-            throw new Win32Exception(error);
+            job.Dispose();
+            throw;
         }
 
-        return new KillOnCloseJob(handle);
+        return job;
     }
 
     /// <summary>
@@ -106,8 +105,41 @@ public sealed partial class KillOnCloseJob : IDisposable
         }
     }
 
+    /// <summary>
+    /// Keeps the processes the app starts from now on out of the job it put
+    /// itself in (<c>AddCurrentProcess</c>), so they run on after the app
+    /// ends. Processes already in the job stay in it, and still end with the
+    /// app. For handing over to a program that has to outlive the app, such
+    /// as its updater. Does nothing if the app isn't in a job.
+    /// </summary>
+    /// <remarks>Throws <c>Win32Exception</c> if Windows refuses.</remarks>
+    public static void LetNewProcessesOutliveTheApp() => s_currentProcessJob?.LetNewProcessesOutlive();
+
+    /// <summary>
+    /// Keeps processes the job's members start from now on out of the job,
+    /// so they run on after it's closed.
+    /// </summary>
+    /// <remarks>Throws <c>Win32Exception</c> if Windows refuses.</remarks>
+    public void LetNewProcessesOutlive() => SetLimits(JobObjectLimitKillOnJobClose | JobObjectLimitSilentBreakawayOk);
+
     /// <summary>Closes the job, killing every process still in it.</summary>
     public void Dispose() => _handle.Dispose();
+
+    // Replaces the job's limits with the given flags. A job's limits can be
+    // changed while processes are in it.
+    private void SetLimits(uint limitFlags)
+    {
+        var limits = new JobObjectExtendedLimitInformation
+        {
+            BasicLimitInformation = new JobObjectBasicLimitInformation { LimitFlags = limitFlags },
+        };
+        if (!SetInformationJobObject(
+                _handle, JobObjectExtendedLimitInformationClass, limits,
+                (uint)Marshal.SizeOf<JobObjectExtendedLimitInformation>()))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+    }
 
     [LibraryImport("kernel32.dll", EntryPoint = "CreateJobObjectW", SetLastError = true,
         StringMarshalling = StringMarshalling.Utf16)]

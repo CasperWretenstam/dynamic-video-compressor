@@ -10,6 +10,8 @@ public class MainWindowViewModelTests : IDisposable
 
     public void Dispose() => _folder.Dispose();
 
+    private readonly FakeAppUpdater _updater = new();
+
     private MainWindowViewModel CreateViewModel(FfmpegCheck? ffmpegCheck = null)
     {
         var settings = TestSettings.Store(_folder);
@@ -23,7 +25,8 @@ public class MainWindowViewModelTests : IDisposable
                 settings,
                 NullLogger<QueueViewModel>.Instance),
             new SettingsViewModel(settings, new FakeFolderPicker(), fileManager),
-            fileManager);
+            fileManager,
+            _updater);
     }
 
     [Fact]
@@ -67,6 +70,42 @@ public class MainWindowViewModelTests : IDisposable
 
         Assert.True(viewModel.Queue.IsFfmpegReady);
         Assert.True(viewModel.Queue.AddVideosCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task CheckForUpdateAsync_WithANewerRelease_OffersIt()
+    {
+        _updater.NewerVersion = "1.2.3";
+        var viewModel = CreateViewModel();
+        Assert.Null(viewModel.UpdateMessage);
+
+        await viewModel.CheckForUpdateAsync();
+
+        Assert.Equal("1.2.3", viewModel.UpdateVersion);
+        Assert.Equal(
+            "Version 1.2.3 is ready. Restart to update now, or it's installed the next time the app starts.",
+            viewModel.UpdateMessage);
+    }
+
+    [Fact]
+    public async Task CheckForUpdateAsync_WithoutANewerRelease_OffersNothing()
+    {
+        var viewModel = CreateViewModel();
+
+        await viewModel.CheckForUpdateAsync();
+
+        Assert.Null(viewModel.UpdateVersion);
+        Assert.Null(viewModel.UpdateMessage);
+    }
+
+    [Fact]
+    public void InstallUpdateAndRestart_HandsOverToTheUpdater()
+    {
+        var viewModel = CreateViewModel();
+
+        viewModel.InstallUpdateAndRestart();
+
+        Assert.Equal(1, _updater.Installs);
     }
 
     [Fact]

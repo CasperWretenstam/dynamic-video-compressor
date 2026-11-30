@@ -25,6 +25,8 @@ Requires the .NET 10 SDK, and real `ffmpeg`/`ffprobe` binaries on PATH (see "Ext
 - `Directory.Build.props`, `Directory.Packages.props` — build settings and package versions shared by every project (see "Conventions").
 - `Dockerfile`, `docker-compose.yml` — the API's container image (see `src/Dvc.Api/CLAUDE.md`).
 - `build/ffmpeg/` — the recipe for the ffmpeg build the desktop app bundles (see "Bundled ffmpeg build" in `src/Dvc.Desktop/CLAUDE.md`).
+- `build/desktop/` — `Pack-Desktop.ps1`, which builds the desktop app's installer and update packages (see "Installing and updating" in `src/Dvc.Desktop/CLAUDE.md`).
+- `dotnet-tools.json` — local .NET tools, so far Velopack's `vpk`, at the same version as the `Velopack` package; `dotnet tool restore` installs them.
 - `.github/workflows/` — GitHub Actions workflows.
 - `DynamicVideoCompressor.slnx` — the solution.
 
@@ -38,7 +40,7 @@ Run all tests: `dotnet test`
 
 Run a single test: `dotnet test --filter "FullyQualifiedName~VideoEncodingCalculatorTests.CalculateOutputDimensions_PreservesAspectRatioAndOrientation"` (substitute the class/method name; `--filter "MethodName"` also works for a unique method name)
 
-Running the API and managing its database migrations: see "Commands" in `src/Dvc.Api/CLAUDE.md`. Running the desktop app: `dotnet run --project src/Dvc.Desktop`.
+Running the API and managing its database migrations: see "Commands" in `src/Dvc.Api/CLAUDE.md`. Running the desktop app: `dotnet run --project src/Dvc.Desktop`. Building its installer: `./build/desktop/Pack-Desktop.ps1`.
 
 ## Git workflow
 

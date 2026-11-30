@@ -10,6 +10,8 @@ A desktop app that compresses videos on the user's own machine with `Dvc.Core`. 
 
 Run the app: `dotnet run --project src/Dvc.Desktop`
 
+Build the installer and update packages: `./build/desktop/Pack-Desktop.ps1` (see "Installing and updating").
+
 ## Stack
 
 - **Avalonia 12** with the Fluent theme. Only the MIT-licensed framework packages are used. The template's `AvaloniaUI.DiagnosticsSupport` package and its `WithDeveloperTools()` call were left out: they belong to Avalonia's separately licensed tools, whose free tier sends telemetry. The template's Inter font package and Avalonia logo icon were left out too, so the app uses the system font and the default window icon.
@@ -20,10 +22,11 @@ The template's reflection-based `ViewLocator` was left out (`-rvl`). `App` creat
 
 ## Structure
 
-- `Program.cs`: the Avalonia entry point. On Windows, `Main` first puts the app in a job object (see "Killed outright"). `BuildAvaloniaApp` stays public, static and free of side effects, because IDE XAML previewers call it.
+- `Program.cs`: the Avalonia entry point. `Main` first lets Velopack handle its own arguments (see "Installing and updating"), then, on Windows, puts the app in a job object (see "Killed outright"). `BuildAvaloniaApp` stays public, static and free of side effects, because IDE XAML previewers call it.
 - `App.axaml.cs`: builds the host in `OnFrameworkInitializationCompleted`, creates `MainWindow` with `MainWindowViewModel` from the container, starts the ffmpeg check and, on Windows, the sweep for leftover files (see "Killed outright"), and disposes the host when the app exits. A XAML previewer runs this without a desktop lifetime, so the host and window are only created under `IClassicDesktopStyleApplicationLifetime`.
 - `Services/FfmpegLocation.cs`: which ffmpeg and ffprobe the app runs, the bundled copies or the ones on PATH (see "ffmpeg check").
 - `Services/FfmpegCheck.cs`: the startup check (see below).
+- `Services/AppUpdater.cs`: `IAppUpdater` and `VelopackUpdater`, which finds, downloads and installs newer releases (see "Installing and updating").
 - `Services/CompressionSettings.cs`: the user's settings as a record, with their defaults, the choices on offer, and the `CompressionRequest` they build (see "Settings").
 - `Services/SettingsStore.cs`: the settings in effect, loaded from and saved to the settings file (see "Settings").
 - `Services/CompressionRunner.cs`: probes a video (`ProbeAsync`, giving a `SourceVideo`), then compresses it (`CompressAsync`) into the output folder its settings name: plan, encode to a temporary file, move it to its final name.
@@ -34,7 +37,7 @@ The template's reflection-based `ViewLocator` was left out (`-rvl`). `App` creat
 - `Services/VideoFilePicker.cs`: `IVideoFilePicker` and its Avalonia implementation, the system's multi-file picker. The view model only sees the interface, so tests swap in a fake.
 - `Services/FolderPicker.cs`: `IFolderPicker` and its Avalonia implementation, the system's folder picker, for choosing the output folder.
 - `Services/FileManager.cs`: `IFileManager` and its implementation, which opens a folder, or shows a file selected, in the system's file manager (see "Output folder").
-- `ViewModels/MainWindowViewModel.cs`: the main window's state: whether ffmpeg is ready, the message shown until it is, the queue (`Queue`), the settings panel (`Settings`) and whether it's open, the app's version (`Version`), and the licences window's view model (`CreateLicences`). It passes ffmpeg's readiness on to the queue.
+- `ViewModels/MainWindowViewModel.cs`: the main window's state: whether ffmpeg is ready, the message shown until it is, the queue (`Queue`), the settings panel (`Settings`) and whether it's open, the app's version (`Version`), a downloaded update (`UpdateVersion`, `UpdateMessage`, `CheckForUpdateAsync`, `InstallUpdateAndRestart`), and the licences window's view model (`CreateLicences`). It passes ffmpeg's readiness on to the queue.
 - `ViewModels/LicencesViewModel.cs`: the licences window's documents and its Open folder command.
 - `ViewModels/SettingsViewModel.cs`: the settings panel's choices (`SettingOption<T>` lists), the ones picked, saving on change, and Reset to defaults.
 - `ViewModels/QueueViewModel.cs`: the compression queue and its commands (see "The queue").
@@ -48,13 +51,13 @@ The template's reflection-based `ViewLocator` was left out (`-rvl`). `App` creat
 - `Styles/Resources.axaml` and `Styles/AppStyles.axaml`: see "Layout and styles".
 - `Licenses/`: the third-party notices, copied next to the exe with the repository's `LICENSE` (see "Licences").
 
-Registered services: `FfmpegLocation` (the instance `FfmpegLocation.Find` returned), `IVideoCompressionService` → `VideoCompressionService` (from Core), `FfmpegCheck`, `CompressionRunner`, `SettingsStore`, `MainWindow`, `IVideoFilePicker` → `VideoFilePicker` and `IFolderPicker` → `FolderPicker` (both opening over `MainWindow`), `IFileManager` → `FileManager` (using `MainWindow`'s launcher), `QueueViewModel`, `SettingsViewModel` and `MainWindowViewModel`, all singletons since there's one window. `MainWindow` is in the container only so those services can get it; `App` sets its `DataContext`.
+Registered services: `FfmpegLocation` (the instance `FfmpegLocation.Find` returned), `IVideoCompressionService` → `VideoCompressionService` (from Core), `FfmpegCheck`, `CompressionRunner`, `IAppUpdater` → `VelopackUpdater`, `SettingsStore`, `MainWindow`, `IVideoFilePicker` → `VideoFilePicker` and `IFolderPicker` → `FolderPicker` (both opening over `MainWindow`), `IFileManager` → `FileManager` (using `MainWindow`'s launcher), `QueueViewModel`, `SettingsViewModel` and `MainWindowViewModel`, all singletons since there's one window. `MainWindow` is in the container only so those services can get it; `App` sets its `DataContext`.
 
 ## Layout and styles
 
 One window: a toolbar along the top, the queue filling the middle, the settings panel (`SettingsView`, 300 wide) to its right, and a status bar along the bottom: the queue's summary (`QueueViewModel.Summary`), with a **Licences** link and the app's version at its right end. The **Settings** toggle at the toolbar's right end shows or hides the panel (`MainWindowViewModel.IsSettingsOpen`, open at start and not remembered). Each region gets its own view and view model as it grows, so it can be moved without rewriting its logic; the toolbar is still part of `MainWindow.axaml`, bound to the queue's commands.
 
-Views don't set colours, spacing or fonts themselves. They name what an element is with a style class (`Border.bar`, `Border.panel`, `Border.card`, `Border.warning`, `Border.dropZone`, `TextBlock.title`/`secondary`/`success`/`danger`, `SelectableTextBlock.document`, `HyperlinkButton.statusLink`), and `Styles/AppStyles.axaml` decides how that looks. The values those styles use live in `Styles/Resources.axaml`: the app's colours, in a light and a dark version (`ThemeDictionaries`, picked to match the system theme, since `App.axaml` requests the `Default` variant), and spacing (`PagePadding`, `ControlSpacing` and so on). Restyling the app means changing those two files.
+Views don't set colours, spacing or fonts themselves. They name what an element is with a style class (`Border.bar`, `Border.panel`, `Border.card`, `Border.warning`, `Border.dropZone`, `TextBlock.title`/`secondary`/`success`/`danger`, `Border.info`, `SelectableTextBlock.document`, `HyperlinkButton.statusLink`), and `Styles/AppStyles.axaml` decides how that looks. The values those styles use live in `Styles/Resources.axaml`: the app's colours, in a light and a dark version (`ThemeDictionaries`, picked to match the system theme, since `App.axaml` requests the `Default` variant), and spacing (`PagePadding`, `ControlSpacing` and so on). Restyling the app means changing those two files.
 
 Text is English only and written directly in the views and view models; there are no resource strings.
 
@@ -97,7 +100,7 @@ Tests build an `FfmpegLocation` over missing names or a temporary folder to simu
 
 ## Bundled ffmpeg build
 
-The installed app is meant to ship its own `ffmpeg.exe` and `ffprobe.exe`, so testers don't install ffmpeg themselves. They're a minimal build made from the recipe in `build/ffmpeg/`, rather than a prebuilt one: gyan.dev's full build is 242 MB per exe and contains around a hundred libraries, every one of whose sources the GPL would oblige us to provide. The app uses it when it's in an `ffmpeg` folder next to its exe (see "ffmpeg check"); putting it there is the release packaging's job.
+The installed app ships its own `ffmpeg.exe` and `ffprobe.exe`, so testers don't install ffmpeg themselves. They're a minimal build made from the recipe in `build/ffmpeg/`, rather than a prebuilt one: gyan.dev's full build is 242 MB per exe and contains around a hundred libraries, every one of whose sources the GPL would oblige us to provide. The app uses it when it's in an `ffmpeg` folder next to its exe (see "ffmpeg check"), where `build/desktop/Pack-Desktop.ps1` puts it (see "Installing and updating").
 
 **What's in it.** FFmpeg's own decoders, demuxers, filters and encoders, plus x264 (the H.264 encoder), dav1d (an AV1 decoder, since FFmpeg has none of its own) and zlib (MOV files with compressed headers, PNG-based codecs). Network protocols, capture devices, hardware acceleration, ffplay and the docs are left out. FFmpeg is configured with `--enable-gpl` for x264 but not `--enable-version3`, so the build is GPL v2 or later. Everything is linked statically and uses Windows' own threads, so the exes need only DLLs that ship with Windows; the build fails if they'd need any other.
 
@@ -117,7 +120,7 @@ The repository's `LICENSE` covers both the source (visible for viewing only) and
 - `THIRD-PARTY-NOTICES.txt`, written by hand: the FFmpeg notice (what the build contains, that it's GPL v2 or later, where its licence files are and where its source is published), then each component the app ships code from, with its licence and copyright, and the MIT licence text once at the end. ANGLE's BSD text is in full.
 - `dotnet-runtime.txt`, `skiasharp-harfbuzzsharp.txt` and `communitytoolkit-mvvm.txt`: those packages' own third-party notices, copied unchanged from the NuGet packages (Microsoft.Extensions.Hosting's for .NET, since Microsoft.Extensions and the runtime come from the same repository).
 
-The ffmpeg build's own licence files (the GPL v2, dav1d's and zlib's licences, `BUILDINFO.txt`) go in the `ffmpeg` folder with the exes, which is the release packaging's job. The GPL also asks for the build's source to go with it: the release workflow attaches the `-source.tar` to every app release.
+The ffmpeg build's own licence files (the GPL v2, dav1d's and zlib's licences, `BUILDINFO.txt`) go in the `ffmpeg` folder with the exes; `Pack-Desktop.ps1` copies them there. The GPL also asks for the build's source to go with it: the release workflow attaches the `-source.tar` to every app release.
 
 **The licences window.** **Licences** in the status bar (`MainWindow.OnShowLicences`) opens `LicencesWindow` as a modal dialog, with a tab each for `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`, read from disk each time it opens (`LicenceFiles.Load`), so it shows exactly what was installed. A file that can't be read shows a sentence saying so instead. **Open folder** opens the `Licenses` folder in the file manager. The text is in a monospace font (`SelectableTextBlock.document`), since the files line their columns up with spaces.
 
@@ -195,6 +198,43 @@ The job also takes in processes the app only launches, such as `explorer.exe /se
 
 A second copy of the app may be compressing to that folder, so a file that can't be deleted because it's open is skipped. That relies on Windows refusing to delete an open file, which is why the sweep only runs on Windows. ffmpeg only has the file open while it writes it, not during the first of two passes or between attempts, so the runner holds it open for the whole compression (step 2 under "The queue"). The alternatives were allowing a single instance, which changes what launching the app twice does, and only deleting files older than some age, which leaves a fresh leftover until it's old enough.
 
+## Installing and updating
+
+The app is installed and updated with Velopack (the `Velopack` package, plus its `vpk` command-line tool, pinned to the same version in the repository's `dotnet-tools.json`).
+
+**What gets installed.** `Setup.exe` installs per user into `%LocalAppData%\DynamicVideoCompressor` (the pack ID), with no admin rights and no wizard: the app in `current\`, Velopack's `Update.exe` beside it, downloaded packages in `packages\`, Desktop and Start menu shortcuts, and an entry in Installed apps. `current\` holds the self-contained app, its `ffmpeg` folder (see "ffmpeg check") and its `Licenses` folder. Settings (`%AppData%`) and compressed videos are outside the install folder, so updates don't touch them, and uninstalling keeps them (checked).
+
+**Startup.** `VelopackApp.Build().Run()` is the first line of `Program.Main`. Velopack starts the app with arguments of its own while installing, updating and uninstalling it, and `Run` handles those and exits, so none of them reach Avalonia. It also installs an update that was downloaded but not installed yet (`SetAutoApplyOnStartup`, on by default), before the job object exists.
+
+**Checking for updates.** `App` starts `MainWindowViewModel.CheckForUpdateAsync` in the background after the ffmpeg check, once per start. It calls `VelopackUpdater.DownloadNewerVersionAsync`:
+
+- Run from source, `UpdateManager.IsInstalled` is false, and it does nothing, without going online.
+- Installed, it asks GitHub's API for the repository's releases (`GithubSource`, no token, so at most 60 requests an hour per IP; one per start is far below that), skipping pre-releases, which is what the ffmpeg builds are published as. A newer release is downloaded straight away: the delta package if there's one from the installed version, otherwise the full one.
+- Any failure (offline, rate-limited, a bad download) is logged and returns null; the next start tries again.
+
+Once it's downloaded, `UpdateVersion` is set and the window shows a banner (`Border.info`): "Version X is ready. Restart to update now, or it's installed the next time the app starts." with **Restart now**.
+
+**Restarting into it.** `MainWindow.OnRestartToUpdate` asks first if `QueueViewModel.CloseWarning` isn't null, in a `ConfirmDialog` ("Restart anyway" / "Keep working", the warning prefixed with "Updating closes the app and starts it again."), then awaits `QueueViewModel.StopAsync`, so ffmpeg is killed and the unfinished file deleted. Then `VelopackUpdater.InstallAndRestart` calls `UpdateManager.ApplyUpdatesAndRestart`, which starts `Update.exe` and ends the app at once; `Update.exe` waits for it to exit, swaps the new version into `current\` and starts it.
+
+**The updater and the job object.** The app's job kills every process the app started when the app ends (see "Killed outright"), and `Update.exe` is one of them. Measured: without help, the app exited, `Update.exe` died with it, and nothing was installed until the next start applied it (the startup path above). So `InstallAndRestart` first calls `KillOnCloseJob.LetNewProcessesOutliveTheApp`, which adds `JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK` to the job's limits, so processes started from then on aren't in the job. ffmpeg, if it were still running, would stay in it, but the queue was stopped first. With it, `Update.exe` installed the update and started the new version, which puts itself in a job of its own. If Windows refuses to change the job, that's logged and the restart goes ahead; the update then installs at the next start.
+
+**Packaging.** `build/desktop/Pack-Desktop.ps1` builds a release into `build/desktop/out` (git-ignored):
+
+1. `dotnet publish -c Release -r win-x64 --self-contained`, so the installed app needs no .NET of its own. `vpk pack` leaves `.pdb` files out by default, which drops about half of a self-contained publish (the native libraries' symbols).
+2. It downloads the ffmpeg build named by `-FfmpegRelease` (`ffmpeg/<version>-<revision>` in this repository's Releases), checks it against that release's `SHA256SUMS`, and copies `ffmpeg.exe`, `ffprobe.exe`, the licence files and `BUILDINFO.txt` into the published `ffmpeg` folder. `-FfmpegZip` takes a local zip instead.
+3. `dotnet vpk pack` with the pack ID `DynamicVideoCompressor`, the title "Dynamic Video Compressor", `--runtime win-x64`, `--noPortable` (the app is only meant to be installed), and the version MinVer stamped on the exe (without the `+<commit>` part). The output is `DynamicVideoCompressor-win-Setup.exe`, `DynamicVideoCompressor-<version>-full.nupkg`, `releases.win.json` (what the updater reads), `assets.win.json` and `RELEASES`. When the releases folder already holds an earlier full package, vpk also makes a `-delta.nupkg` from it.
+
+A full package is about 81 MB and `Setup.exe` about 88 MB. A delta between two builds of the same code was 88 KB. There's no app icon yet (vpk's `--icon`).
+
+**Trying an update locally.** `-Version` builds a chosen version (`-p:MinVerVersionOverride`) instead of MinVer's, and `VelopackUpdater` takes releases from the folder or URL in the environment variable `DVC_UPDATE_SOURCE` instead of GitHub, so an update can be tried without publishing anything:
+
+1. Run `Pack-Desktop.ps1 -Version 0.9.0-test.1` and keep a copy of its `Setup.exe` (the next pack overwrites it), then `Pack-Desktop.ps1 -Version 0.9.0-test.2` into the same output folder.
+2. Install with the first `Setup.exe` (`--silent` skips the splash).
+3. Start `%LocalAppData%\DynamicVideoCompressor\current\Dvc.Desktop.exe` with `DVC_UPDATE_SOURCE` set to `build\desktop\out\releases`; the banner offers the second version.
+4. Uninstall with `Update.exe --silent --uninstall`, or from Installed apps.
+
+Checked that way: installing, updating from the banner (also with a video compressing, through the question), settings kept, the job object killing ffmpeg on a hard kill and the sweep deleting its leftover in the updated copy, and uninstalling (install folder, shortcuts and uninstall entry gone, settings kept).
+
 ## Comments
 
 The root `CLAUDE.md`'s comment rules apply. `///` goes on the public members of `Services/` and `ViewModels/`. Views and `App` use ordinary `//` comments.
@@ -213,6 +253,7 @@ The root `CLAUDE.md`'s comment rules apply. `///` goes on the public members of 
 - `DisplayText`: file sizes, durations, source details, size changes and the time remaining.
 - `LicenceFiles` and `LicencesViewModel`: reading both files, missing files, the files the build ships, every shipped package named in the notices, and Open folder (opened, a missing folder, the file manager failing).
 - `AppVersion`: leaving out build metadata, a missing version, and that the build's own version is a plain semantic version.
-- `KillOnCloseJob`: closing a job kills the processes in it, and only those, with `ping.exe` as a long-running process. Tests of Windows-only behaviour use `[WindowsFact]` (`TestSupport.cs`), which skips them elsewhere. No test puts the test process itself in a job, since closing that job would kill the test run.
+- `MainWindowViewModel`'s update banner: a newer release offered, none, and handing over to the updater (`FakeAppUpdater` in `TestSupport.cs`).
+- `KillOnCloseJob`: closing a job kills the processes in it, and only those, and `LetNewProcessesOutlive` leaves processes already in it there, with `ping.exe` as a long-running process. Tests of Windows-only behaviour use `[WindowsFact]` (`TestSupport.cs`), which skips them elsewhere. No test puts the test process itself in a job, since closing that job would kill the test run.
 
 The real encode, the file and folder pickers, Explorer and the launcher, drag and drop, the views (including the settings panel's bindings), the close confirmation, the app's own job (a hard kill mid-encode) and the startup sweep's wiring aren't covered by tests; check them by hand.
