@@ -36,6 +36,16 @@
         <Setter Property="Padding" Value="{StaticResource CardPadding}" />
     </Style>
 
+    <!-- News the user can act on when they choose, such as an update
+         that's ready to install. -->
+    <Style Selector="Border.info">
+        <Setter Property="Background" Value="{DynamicResource InfoSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InfoBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}" />
+        <Setter Property="Padding" Value="{StaticResource CardPadding}" />
+    </Style>
+
     <!-- The dashed area shown when the queue is empty. -->
     <Style Selector="Border.dropZone">
         <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />

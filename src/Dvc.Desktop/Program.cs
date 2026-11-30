@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using Avalonia;
 using Dvc.Desktop.Services;
+using Velopack;
 
 namespace Dvc.Desktop;
 
@@ -13,6 +14,12 @@ internal sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Velopack starts the app with arguments of its own while installing,
+        // updating and uninstalling it; Run handles those and exits. It also
+        // applies an update downloaded earlier but not yet installed. So it
+        // comes first, before anything else starts.
+        VelopackApp.Build().Run();
+
         if (OperatingSystem.IsWindows())
         {
             EndChildProcessesWithTheApp();

@@ -57,6 +57,33 @@ public partial class MainWindow : Window
         await window.ShowDialog(this);
     }
 
+    // Installing an update ends the app, so with videos waiting or one being
+    // compressed it asks first, as closing does, and stops the compression
+    // (killing ffmpeg and deleting the unfinished output) before handing
+    // over to the updater.
+    private async void OnRestartToUpdate(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (viewModel.Queue.CloseWarning is { } warning)
+        {
+            var confirmed = await ConfirmDialog.ShowAsync(
+                this, "Restart to update?", $"Updating closes the app and starts it again. {warning}",
+                confirmText: "Restart anyway", cancelText: "Keep working");
+            if (!confirmed)
+            {
+                return;
+            }
+
+            await viewModel.Queue.StopAsync();
+        }
+
+        viewModel.InstallUpdateAndRestart();
+    }
+
     // Closing with videos waiting or one being compressed asks first. If the
     // user agrees, the compression is stopped, which kills ffmpeg and
     // deletes the unfinished output, before the window closes; otherwise
