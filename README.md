@@ -210,7 +210,7 @@ Compressed videos go to the folder shown under **Save to** at the top of the set
 
 If the folder can't be used when a video's turn comes (its drive is unplugged, or you can't save files there), that video fails with a message saying so, and the folder setting is kept. A folder that's been deleted is created again.
 
-Each compressed video is an `.mp4` named after its source: `clip.mov` becomes `clip.mp4`, then `clip (1).mp4`, `clip (2).mp4` and so on if that name is taken. Nothing is ever overwritten, and the original video is never changed.
+Each compressed video is an `.mp4` named after its source: `clip.mov` becomes `clip.mp4`, then `clip (1).mp4`, `clip (2).mp4` and so on if that name is taken. Nothing is ever overwritten, and the original video is never changed. It's only moved, to the Recycle Bin, if you turn that on (see "Original videos" below).
 
 The compressed video plays in browsers, on phones and in Windows' own players, whatever the source was recorded in, including 10-bit video such as an iPhone's HDR recordings. HDR video isn't converted to standard colour, though: players that support HDR show it as HDR, and others may show its colours flat or washed out.
 
@@ -228,8 +228,17 @@ The settings panel on the right (**Settings** in the toolbar shows or hides it) 
 | Framerate | Original, or up to 60, 30 or 24fps | Up to 30fps |
 | Encoder preset (under **Advanced**) | libx264's presets, from `ultrafast` to `placebo`, each described in the panel. Slower presets give smaller files at the same quality | `slow` |
 | Aim for a file size (under **Advanced**) | Off, or a size in MB to land just under, encoded in two passes | Off (25 MB when turned on) |
+| Original videos | Kept, or moved to the Recycle Bin once compressed | Kept |
 
 Resolution and framerate are limits, never targets: a video already smaller or slower keeps its own, so nothing is upscaled or given extra frames. **Original** keeps the source's however large. A file size too small for a video's length makes that video fail with a message saying so. Sizes are in MB of 1024 × 1024 bytes, as Windows Explorer shows them.
+
+**Original videos.** With **Move to the Recycle Bin once compressed** ticked, each original video goes to the Recycle Bin once its compressed copy is saved, and the finished video in the list says so. You can restore it from the Recycle Bin like any deleted file. The app never deletes an original outright, so an original stays where it is, and the finished video says why, if:
+
+- the compressed video isn't smaller than the original;
+- the original is on a drive without a Recycle Bin, such as a network drive or a USB stick;
+- it can't be moved, for example because another program has it open.
+
+A video whose compression fails or is stopped always keeps its original. One thing is up to Windows: it deletes a file permanently instead of recycling it if the file is bigger than the Recycle Bin can hold, or if the Recycle Bin is set to delete files straight away (in the Recycle Bin's **Properties**).
 
 **Reset to defaults** restores the table's defaults. The settings are saved as you change them, to `%AppData%\Dynamic Video Compressor\settings.json`, and are kept between runs. If that file is deleted or can't be read, the app starts from the defaults; a single setting that's no longer valid falls back to its default and the rest are kept.
 

@@ -19,6 +19,7 @@ public class CompressionSettingsTests
         Assert.Equal(30, request.DefaultMaxFps);
         Assert.Equal("slow", request.EncoderPreset);
         Assert.True(request.TwoPass);
+        Assert.False(CompressionSettings.Default.RecycleOriginals);
     }
 
     [Theory]

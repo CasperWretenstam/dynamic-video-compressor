@@ -493,7 +493,14 @@ public partial class QueueViewModel : ObservableObject
             item.OutputPath = video.OutputPath;
             item.Status = QueueItemStatus.Done;
             item.SizeChange = DisplayText.SizeChange(source.SizeBytes, video.SizeBytes);
-            item.Details = string.Join(Environment.NewLine, [$"Saved to {video.OutputPath}", .. video.Warnings]);
+
+            List<string> details = [$"Saved to {video.OutputPath}"];
+            if (video.OriginalRecycled)
+            {
+                details.Add("Moved the original to the Recycle Bin.");
+            }
+            details.AddRange(video.Warnings);
+            item.Details = string.Join(Environment.NewLine, details);
         }
         // Cancelling can surface as ffmpeg failing rather than as a
         // cancellation exception, so any exception after a cancel counts.

@@ -6,10 +6,11 @@ namespace Dvc.Desktop.Services;
 
 /// <summary>
 /// The settings the user chose for compressing videos, applied to every
-/// video in the queue as it starts: how each is encoded, and where it's
-/// saved. The encoding defaults match the HTTP service's default settings:
-/// the Balanced quality tier, the source's resolution and framerate capped
-/// at a 1080-pixel short side and 30fps, and the slow encoder preset.
+/// video in the queue as it starts: how each is encoded, where it's saved,
+/// and whether its original is kept. The encoding defaults match the HTTP
+/// service's default settings: the Balanced quality tier, the source's
+/// resolution and framerate capped at a 1080-pixel short side and 30fps, and
+/// the slow encoder preset.
 /// </summary>
 public sealed record CompressionSettings
 {
@@ -97,6 +98,13 @@ public sealed record CompressionSettings
     /// </summary>
     [JsonIgnore]
     public string ResolvedOutputFolder => OutputFolder ?? DefaultOutputFolder;
+
+    /// <summary>
+    /// Whether to move each original video to the Recycle Bin once its
+    /// compressed copy is saved. An original is kept if its compression
+    /// fails or is stopped, or if the compressed copy isn't smaller.
+    /// </summary>
+    public bool RecycleOriginals { get; init; }
 
     /// <summary>The compression request for the video at <c>inputPath</c>, with these settings filled in.</summary>
     public CompressionRequest CreateRequest(string inputPath) => new()

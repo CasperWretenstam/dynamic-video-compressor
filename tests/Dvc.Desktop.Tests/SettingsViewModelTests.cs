@@ -43,6 +43,7 @@ public class SettingsViewModelTests : IDisposable
             AimForFileSize = true,
             TargetSizeMb = 50,
             OutputFolder = _folder.Path,
+            RecycleOriginals = true,
         });
 
         var viewModel = CreateViewModel(store);
@@ -55,6 +56,7 @@ public class SettingsViewModelTests : IDisposable
         Assert.False(viewModel.IsQualityEnabled);
         Assert.Equal(50, viewModel.TargetSizeMb);
         Assert.Equal(_folder.Path, viewModel.OutputFolder);
+        Assert.True(viewModel.RecycleOriginals);
     }
 
     [Fact]
@@ -67,6 +69,7 @@ public class SettingsViewModelTests : IDisposable
         viewModel.SelectedResolution = viewModel.ResolutionOptions.Single(option => option.Value == 720);
         viewModel.SelectedFramerate = viewModel.FramerateOptions.Single(option => option.Value is null);
         viewModel.SelectedPreset = viewModel.PresetOptions.Single(option => option.Value == "fast");
+        viewModel.RecycleOriginals = true;
 
         var expected = new CompressionSettings
         {
@@ -74,6 +77,7 @@ public class SettingsViewModelTests : IDisposable
             MaxShortSide = 720,
             MaxFps = null,
             EncoderPreset = "fast",
+            RecycleOriginals = true,
         };
         Assert.Equal(expected, store.Current);
         Assert.Equal(expected, TestSettings.Store(_folder).Current);
@@ -117,6 +121,7 @@ public class SettingsViewModelTests : IDisposable
 
         viewModel.SelectedPreset = viewModel.PresetOptions.Single(option => option.Value == "ultrafast");
         viewModel.AimForFileSize = true;
+        viewModel.RecycleOriginals = true;
         Assert.True(viewModel.ResetToDefaultsCommand.CanExecute(null));
 
         viewModel.ResetToDefaultsCommand.Execute(null);
@@ -125,6 +130,7 @@ public class SettingsViewModelTests : IDisposable
         Assert.Equal(CompressionSettings.Default, TestSettings.Store(_folder).Current);
         Assert.Equal("slow", viewModel.SelectedPreset?.Value);
         Assert.False(viewModel.AimForFileSize);
+        Assert.False(viewModel.RecycleOriginals);
         Assert.False(viewModel.ResetToDefaultsCommand.CanExecute(null));
     }
 

@@ -5,10 +5,12 @@ using Microsoft.Extensions.Logging;
 namespace Dvc.Desktop.Services;
 
 /// <summary>
-/// Compresses one video into the output folder its settings name, leaving
-/// the source untouched and never overwriting a file.
+/// Compresses one video into the output folder its settings name, never
+/// overwriting a file. The source is left untouched, unless the settings ask
+/// for it to go to the Recycle Bin once it's compressed.
 /// </summary>
-public sealed class CompressionRunner(IVideoCompressionService compressionService, ILogger<CompressionRunner> logger)
+public sealed class CompressionRunner(
+    IVideoCompressionService compressionService, IRecycleBin recycleBin, ILogger<CompressionRunner> logger)
 {
     // Up to five seconds in all for ffmpeg to release a file it was writing.
     private const int DeleteAttempts = 50;
@@ -36,7 +38,10 @@ public sealed class CompressionRunner(IVideoCompressionService compressionServic
     /// which is created if it doesn't exist. The encode is written to a
     /// temporary file there and only given its final name once it's
     /// finished, so a half-written file never looks done. On failure or
-    /// cancellation the temporary file is deleted.
+    /// cancellation the temporary file is deleted. Once the compressed video
+    /// is saved, the source goes to the Recycle Bin if the settings ask for
+    /// that (<c>CompressionSettings.RecycleOriginals</c>) and the compressed
+    /// video is smaller; when it's kept instead, the warnings say why.
     /// </summary>
     /// <param name="progress">
     /// Receives how far along the encode is, several times a second, on a
@@ -62,16 +67,15 @@ public sealed class CompressionRunner(IVideoCompressionService compressionServic
         var temporaryFile = CreateTemporaryFile(outputFolder, inputPath);
         var temporaryPath = temporaryFile.Name;
 
+        CompressionResult result;
+        string outputPath;
         try
         {
-            var result = await compressionService.EncodeAsync(plan, temporaryPath, progress, cancellationToken);
+            result = await compressionService.EncodeAsync(plan, temporaryPath, progress, cancellationToken);
 
             // Lets go of the file so it can be moved.
             temporaryFile.Dispose();
-            var outputPath = OutputNaming.MoveToFreeName(temporaryPath, outputFolder, inputPath);
-
-            logger.LogInformation("Compressed {InputPath} to {OutputPath}", inputPath, outputPath);
-            return new CompressedVideo(outputPath, result.OutputSizeBytes, [.. plan.Warnings, .. result.Warnings]);
+            outputPath = OutputNaming.MoveToFreeName(temporaryPath, outputFolder, inputPath);
         }
         catch
         {
@@ -80,6 +84,12 @@ public sealed class CompressionRunner(IVideoCompressionService compressionServic
             await TryDeleteAsync(temporaryPath);
             throw;
         }
+
+        logger.LogInformation("Compressed {InputPath} to {OutputPath}", inputPath, outputPath);
+
+        List<string> warnings = [.. plan.Warnings, .. result.Warnings];
+        var originalRecycled = settings.RecycleOriginals && RecycleOriginal(source, result.OutputSizeBytes, warnings);
+        return new CompressedVideo(outputPath, result.OutputSizeBytes, warnings, originalRecycled);
     }
 
     /// <summary>
@@ -174,6 +184,37 @@ public sealed class CompressionRunner(IVideoCompressionService compressionServic
         }
     }
 
+    // Moves the source to the Recycle Bin now that its compressed copy is
+    // saved, and returns whether it did. A copy that isn't smaller saves
+    // nothing, so the source is kept, as it is when it can't be recycled;
+    // either way the warnings say why.
+    private bool RecycleOriginal(SourceVideo source, long outputSizeBytes, List<string> warnings)
+    {
+        if (outputSizeBytes >= source.SizeBytes)
+        {
+            warnings.Add("Kept the original, since the compressed video isn't smaller than it.");
+            return false;
+        }
+
+        // Moved or deleted since it was added, so there's nothing to recycle.
+        if (!File.Exists(source.Path))
+        {
+            return false;
+        }
+
+        switch (recycleBin.MoveToRecycleBin(source.Path))
+        {
+            case RecycleOutcome.Recycled:
+                return true;
+            case RecycleOutcome.NoRecycleBin:
+                warnings.Add("Kept the original, since its drive has no Recycle Bin. Only the computer's own drives have one.");
+                return false;
+            default:
+                warnings.Add("Kept the original, since it couldn't be moved to the Recycle Bin. It may be open in another program.");
+                return false;
+        }
+    }
+
     // The file picker filters by extension, but a name can still be typed
     // into it, so the extension is checked before probing as well.
     private static void EnsureSupportedExtension(string inputPath)
@@ -222,6 +263,9 @@ public sealed record SourceVideo(string Path, SourceInfo Info, long SizeBytes);
 /// <param name="SizeBytes">The compressed video's size, in bytes.</param>
 /// <param name="Warnings">
 /// Where the compression departed from its settings, written to be shown to
-/// the user. Usually empty.
+/// the user, such as an original kept despite the settings asking for it to
+/// go to the Recycle Bin. Usually empty.
 /// </param>
-public sealed record CompressedVideo(string OutputPath, long SizeBytes, IReadOnlyList<string> Warnings);
+/// <param name="OriginalRecycled">Whether the original video was moved to the Recycle Bin.</param>
+public sealed record CompressedVideo(
+    string OutputPath, long SizeBytes, IReadOnlyList<string> Warnings, bool OriginalRecycled);

@@ -12,6 +12,7 @@ public class CompressionRunnerTests : IDisposable
     private readonly TempFolder _sources = new();
     private readonly TempFolder _outputs = new();
     private readonly FakeCompressionService _compressionService = new();
+    private readonly FakeRecycleBin _recycleBin = new();
 
     // In a subfolder, as the default folder is, so compressing has to
     // create it.
@@ -25,7 +26,17 @@ public class CompressionRunnerTests : IDisposable
         _outputs.Dispose();
     }
 
-    private CompressionRunner CreateRunner() => new(_compressionService, NullLogger<CompressionRunner>.Instance);
+    private CompressionRunner CreateRunner() =>
+        new(_compressionService, _recycleBin, NullLogger<CompressionRunner>.Instance);
+
+    // A source bigger than the fake encode's output, so its compressed copy
+    // comes out smaller.
+    private string LargeSource(string name = "clip.mov") => _sources.File(name, new string('x', 1000));
+
+    // The default settings with recycling originals on, saving to the
+    // test's output folder.
+    private CompressionSettings RecyclingOriginals() =>
+        TestSettings.SavingTo(_outputFolder) with { RecycleOriginals = true };
 
     [Fact]
     public async Task CompressAsync_SavesUnderTheSourcesNameAndLeavesTheSourceAlone()
@@ -39,6 +50,85 @@ public class CompressionRunnerTests : IDisposable
         Assert.Equal(FakeCompressionService.EncodedContent, File.ReadAllText(video.OutputPath));
         Assert.Equal(["clip.mp4"], Directory.GetFiles(_outputFolder).Select(Path.GetFileName));
         Assert.Equal("original", File.ReadAllText(source));
+        Assert.False(video.OriginalRecycled);
+        Assert.Empty(_recycleBin.Paths);
+    }
+
+    [Fact]
+    public async Task CompressAsync_RecyclingOriginals_RecyclesTheSourceOnceTheOutputIsSaved()
+    {
+        var source = LargeSource();
+        var runner = CreateRunner();
+
+        var video = await CompressAsync(runner, source, RecyclingOriginals());
+
+        Assert.True(video.OriginalRecycled);
+        Assert.Empty(video.Warnings);
+        Assert.Equal([source], _recycleBin.Paths);
+        Assert.False(File.Exists(source));
+        Assert.Equal(FakeCompressionService.EncodedContent, File.ReadAllText(video.OutputPath));
+    }
+
+    [Fact]
+    public async Task CompressAsync_RecyclingOriginals_KeepsASourceTheOutputIsntSmallerThan()
+    {
+        // Smaller than the fake encode's output.
+        var source = _sources.File("clip.mov", "tiny");
+        var runner = CreateRunner();
+
+        var video = await CompressAsync(runner, source, RecyclingOriginals());
+
+        Assert.False(video.OriginalRecycled);
+        Assert.Equal(["Kept the original, since the compressed video isn't smaller than it."], video.Warnings);
+        Assert.Empty(_recycleBin.Paths);
+        Assert.True(File.Exists(source));
+    }
+
+    [Theory]
+    [InlineData(RecycleOutcome.NoRecycleBin,
+        "Kept the original, since its drive has no Recycle Bin. Only the computer's own drives have one.")]
+    [InlineData(RecycleOutcome.Failed,
+        "Kept the original, since it couldn't be moved to the Recycle Bin. It may be open in another program.")]
+    public async Task CompressAsync_RecyclingOriginals_SaysWhyASourceWasKept(RecycleOutcome outcome, string warning)
+    {
+        var source = LargeSource();
+        var runner = CreateRunner();
+        _recycleBin.Outcome = outcome;
+
+        var video = await CompressAsync(runner, source, RecyclingOriginals());
+
+        Assert.False(video.OriginalRecycled);
+        Assert.Equal([warning], video.Warnings);
+        Assert.True(File.Exists(source));
+        Assert.True(File.Exists(video.OutputPath));
+    }
+
+    [Fact]
+    public async Task CompressAsync_RecyclingOriginals_KeepsTheSourceWhenTheEncodeFails()
+    {
+        var source = LargeSource();
+        var runner = CreateRunner();
+        _compressionService.EncodeFailure = new CompressionFailedException("The encode failed.");
+
+        await Assert.ThrowsAsync<CompressionFailedException>(() => CompressAsync(runner, source, RecyclingOriginals()));
+
+        Assert.Empty(_recycleBin.Paths);
+        Assert.True(File.Exists(source));
+    }
+
+    [Fact]
+    public async Task CompressAsync_RecyclingOriginals_ASourceGoneSinceItWasProbed_NeedsNoWarning()
+    {
+        var source = LargeSource();
+        var runner = CreateRunner();
+
+        var probed = await runner.ProbeAsync(source, CancellationToken.None);
+        File.Delete(source);
+        var video = await runner.CompressAsync(probed, RecyclingOriginals(), progress: null, CancellationToken.None);
+
+        Assert.False(video.OriginalRecycled);
+        Assert.Empty(video.Warnings);
+        Assert.Empty(_recycleBin.Paths);
     }
 
     [Fact]

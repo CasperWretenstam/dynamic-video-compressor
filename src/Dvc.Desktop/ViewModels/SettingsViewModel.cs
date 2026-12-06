@@ -105,6 +105,13 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial decimal? TargetSizeMb { get; set; }
 
+    /// <summary>
+    /// Whether to move each original video to the Recycle Bin once its
+    /// compressed copy is saved.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool RecycleOriginals { get; set; }
+
     /// <summary>Whether the quality tier applies, which it doesn't while aiming for a file size.</summary>
     public bool IsQualityEnabled => !AimForFileSize;
 
@@ -200,6 +207,8 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnTargetSizeMbChanged(decimal? value) => Save();
 
+    partial void OnRecycleOriginalsChanged(bool value) => Save();
+
     // Picks the choices matching the given settings.
     private void Apply(CompressionSettings settings)
     {
@@ -213,6 +222,7 @@ public partial class SettingsViewModel : ObservableObject
             SelectedPreset = Find(PresetOptions, settings.EncoderPreset, defaults.EncoderPreset);
             AimForFileSize = settings.AimForFileSize;
             TargetSizeMb = settings.TargetSizeMb;
+            RecycleOriginals = settings.RecycleOriginals;
         }
         finally
         {
@@ -241,6 +251,7 @@ public partial class SettingsViewModel : ObservableObject
             TargetSizeMb = TargetSizeMb is { } size && CompressionSettings.IsValidTargetSizeMb(size)
                 ? size
                 : current.TargetSizeMb,
+            RecycleOriginals = RecycleOriginals,
         });
         ResetToDefaultsCommand.NotifyCanExecuteChanged();
     }

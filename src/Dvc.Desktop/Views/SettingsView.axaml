@@ -35,6 +35,16 @@
             </StackPanel>
 
             <StackPanel Spacing="4">
+                <TextBlock Classes="title" Text="Original videos" />
+                <CheckBox IsChecked="{Binding RecycleOriginals}">
+                    <TextBlock Text="Move to the Recycle Bin once compressed" TextWrapping="Wrap" />
+                </CheckBox>
+                <TextBlock Classes="secondary"
+                           Text="An original is kept if its compression fails or is stopped, if the compressed video isn't smaller, or if its drive has no Recycle Bin."
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
                 <TextBlock Classes="title" Text="Quality" />
                 <ComboBox HorizontalAlignment="Stretch"
                           ItemsSource="{Binding QualityOptions}"
