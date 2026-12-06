@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Dvc.Core.Compression;
 using Dvc.Desktop.Services;
 using Dvc.Desktop.ViewModels;
@@ -13,6 +14,7 @@ public class QueueViewModelTests : IDisposable
     private readonly FakeCompressionService _compressionService = new();
     private readonly FakeFileManager _fileManager = new();
     private readonly FakeRecycleBin _recycleBin = new();
+    private readonly FakeFolderPicker _folderPicker = new();
     private readonly SettingsStore _settings;
 
     public QueueViewModelTests()
@@ -30,6 +32,7 @@ public class QueueViewModelTests : IDisposable
 
     private QueueViewModel CreateQueue(bool ffmpegReady = true, params string[] pickedPaths) => new(
         new FakeFilePicker(pickedPaths),
+        _folderPicker,
         _fileManager,
         new CompressionRunner(_compressionService, _recycleBin, NullLogger<CompressionRunner>.Instance),
         _settings,
@@ -40,6 +43,25 @@ public class QueueViewModelTests : IDisposable
 
     private static QueueItemViewModel Item(QueueViewModel queue, string path) =>
         queue.Items.Single(item => item.InputPath == path);
+
+    // A link to a folder: a junction on Windows, which needs no special
+    // rights there, and a symbolic link elsewhere.
+    private static void CreateFolderLink(string link, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(link, target);
+            return;
+        }
+
+        using var mklink = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", link, target])
+        {
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        })!;
+        mklink.WaitForExit();
+        Assert.Equal(0, mklink.ExitCode);
+    }
 
     private static void AddAndStart(QueueViewModel queue, params string[] paths)
     {
@@ -97,6 +119,32 @@ public class QueueViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AddFolderCommand_AddsTheVideosInTheChosenFolder()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_sources.Path, "Holiday")).FullName;
+        var clip = Path.Combine(folder, "clip.mov");
+        File.WriteAllText(clip, "");
+        _folderPicker.Folder = folder;
+        var queue = CreateQueue();
+
+        await queue.AddFolderCommand.ExecuteAsync(null);
+
+        Assert.Equal([clip], queue.Items.Select(item => item.InputPath));
+        Assert.Null(_folderPicker.StartFolder);
+    }
+
+    [Fact]
+    public async Task AddFolderCommand_WhenCancelled_AddsNothing()
+    {
+        var queue = CreateQueue();
+
+        await queue.AddFolderCommand.ExecuteAsync(null);
+
+        Assert.Empty(queue.Items);
+        Assert.Null(queue.Notice);
+    }
+
+    [Fact]
     public async Task Start_IsOnlyEnabledOnceFfmpegIsReady()
     {
         var clip = _sources.File("clip.mov");
@@ -149,17 +197,135 @@ public class QueueViewModelTests : IDisposable
     }
 
     [Fact]
-    public void AddVideos_SkipsFoldersAndUnsupportedFiles()
+    public void AddVideos_SkipsUnsupportedFilesAndFoldersWithNoVideos()
     {
         var notes = _sources.File("notes.txt");
         var folder = Directory.CreateDirectory(Path.Combine(_sources.Path, "Holiday")).FullName;
+        File.WriteAllText(Path.Combine(folder, "photo.jpg"), "");
         var queue = CreateQueue();
 
         queue.AddVideos([notes, folder]);
 
         Assert.Empty(queue.Items);
         Assert.Equal(
-            "Skipped 2 files: notes.txt (not a supported video type), Holiday (a folder).", queue.Notice);
+            "Skipped 2 files: notes.txt (not a supported video type), Holiday (no videos in it).", queue.Notice);
+    }
+
+    [Fact]
+    public void AddVideos_AFolder_AddsTheVideosInItAndItsSubfoldersInOrderOfTheirPaths()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_sources.Path, "Holiday")).FullName;
+        var day2 = Directory.CreateDirectory(Path.Combine(folder, "Day 2")).FullName;
+        var paths = new[]
+        {
+            Path.Combine(folder, "b.mkv"),
+            Path.Combine(day2, "c.mov"),
+            Path.Combine(folder, "a.MP4"),
+            Path.Combine(folder, "notes.txt"),
+        };
+        foreach (var path in paths)
+        {
+            File.WriteAllText(path, "");
+        }
+        var queue = CreateQueue();
+
+        queue.AddVideos([folder]);
+
+        Assert.Equal([paths[2], paths[0], paths[1]], queue.Items.Select(item => item.InputPath));
+        Assert.All(queue.Items, item => Assert.Equal(QueueItemStatus.Waiting, item.Status));
+        Assert.Null(queue.Notice);
+    }
+
+    [Fact]
+    public void AddVideos_AFolder_LeavesOutTheAppsUnfinishedOutputs()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_sources.Path, "Holiday")).FullName;
+        var clip = Path.Combine(folder, "clip.mov");
+        File.WriteAllText(clip, "");
+        File.WriteAllText(Path.Combine(folder, OutputNaming.TemporaryFileName(clip)), "");
+        var queue = CreateQueue();
+
+        queue.AddVideos([folder]);
+
+        Assert.Equal([clip], queue.Items.Select(item => item.InputPath));
+    }
+
+    [Fact]
+    public void AddVideos_AFolder_DoesntFollowALinkBackUpTheTree()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_sources.Path, "Holiday")).FullName;
+        var day2 = Directory.CreateDirectory(Path.Combine(folder, "Day 2")).FullName;
+        var clip = Path.Combine(day2, "clip.mov");
+        File.WriteAllText(clip, "");
+        var link = Path.Combine(day2, "Back up");
+        CreateFolderLink(link, folder);
+        var queue = CreateQueue();
+
+        try
+        {
+            queue.AddVideos([folder]);
+        }
+        finally
+        {
+            // Removes the link alone; deleting the sources recursively
+            // can't get past a junction.
+            Directory.Delete(link);
+        }
+
+        Assert.Equal([clip], queue.Items.Select(item => item.InputPath));
+        Assert.Null(queue.Notice);
+    }
+
+    [Fact]
+    public void AddVideos_AFolderHoldingTheOutputFolder_LeavesOutTheVideosInIt()
+    {
+        var clip = _sources.File("clip.mov");
+        var output = Directory.CreateDirectory(Path.Combine(_sources.Path, "Compressed")).FullName;
+        File.WriteAllText(Path.Combine(output, "earlier.mp4"), "");
+        _settings.Update(_settings.Current with { OutputFolder = output });
+        var queue = CreateQueue();
+
+        queue.AddVideos([_sources.Path]);
+
+        Assert.Equal([clip], queue.Items.Select(item => item.InputPath));
+    }
+
+    [Fact]
+    public void AddVideos_TheOutputFolderItself_AddsTheVideosInIt()
+    {
+        var earlier = Path.Combine(_output.Path, "earlier.mp4");
+        File.WriteAllText(earlier, "");
+        var queue = CreateQueue();
+
+        queue.AddVideos([_output.Path]);
+
+        Assert.Equal([earlier], queue.Items.Select(item => item.InputPath));
+    }
+
+    [Fact]
+    public void AddVideos_AFolderAgain_SkipsTheVideosAlreadyWaiting()
+    {
+        var first = _sources.File("first.mov");
+        var queue = CreateQueue();
+        queue.AddVideos([first]);
+        var second = _sources.File("second.mov");
+
+        queue.AddVideos([_sources.Path]);
+
+        Assert.Equal([first, second], queue.Items.Select(item => item.InputPath));
+        Assert.Equal("Skipped first.mov (already in the queue).", queue.Notice);
+    }
+
+    [Fact]
+    public void AddVideos_SkippingMany_NamesTheFirstTenAndCountsTheRest()
+    {
+        var notes = Enumerable.Range(1, 12).Select(i => _sources.File($"notes{i:00}.txt")).ToList();
+        var queue = CreateQueue();
+
+        queue.AddVideos(notes);
+
+        var named = string.Join(", ", Enumerable.Range(1, 10).Select(i => $"notes{i:00}.txt (not a supported video type)"));
+        Assert.Equal($"Skipped 12 files: {named} and 2 more.", queue.Notice);
     }
 
     [Fact]

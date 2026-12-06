@@ -20,6 +20,7 @@ public class MainWindowViewModelTests : IDisposable
             ffmpegCheck ?? new FfmpegCheck(NullLogger<FfmpegCheck>.Instance, FfmpegLocation.OnPath),
             new QueueViewModel(
                 new FakeFilePicker(),
+                new FakeFolderPicker(),
                 fileManager,
                 new CompressionRunner(new FakeCompressionService(), new FakeRecycleBin(), NullLogger<CompressionRunner>.Instance),
                 settings,
@@ -40,6 +41,7 @@ public class MainWindowViewModelTests : IDisposable
 
         Assert.False(viewModel.IsFfmpegReady);
         Assert.False(viewModel.Queue.AddVideosCommand.CanExecute(null));
+        Assert.False(viewModel.Queue.AddFolderCommand.CanExecute(null));
         Assert.Contains("ffmpeg wasn't found on PATH.", viewModel.Status);
         Assert.Contains("ffprobe wasn't found on PATH.", viewModel.Status);
         Assert.Contains("winget install Gyan.FFmpeg.Essentials", viewModel.Status);
@@ -70,6 +72,7 @@ public class MainWindowViewModelTests : IDisposable
 
         Assert.True(viewModel.Queue.IsFfmpegReady);
         Assert.True(viewModel.Queue.AddVideosCommand.CanExecute(null));
+        Assert.True(viewModel.Queue.AddFolderCommand.CanExecute(null));
     }
 
     [Fact]

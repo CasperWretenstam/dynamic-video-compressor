@@ -25,8 +25,9 @@ public partial class MainWindow : Window
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
 
-    // Only files can be dropped. Whether each one is a video the queue
-    // takes is decided when it's added.
+    // Files and folders can be dropped. Whether each file is a video the
+    // queue takes, and which videos a folder holds, is decided when it's
+    // added.
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO.Enumeration;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dvc.Core.Compression;
@@ -26,11 +27,19 @@ public partial class QueueViewModel : ObservableObject
     private static readonly StringComparer PathComparer =
         OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
 
+    private static readonly StringComparison PathComparison =
+        OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+
+    // How many skipped files the notice names before it only counts the
+    // rest, since adding a folder again can skip hundreds already queued.
+    private const int MaxSkippedNamed = 10;
+
     // How many ffprobe runs may go at once, so adding a hundred videos
     // doesn't start a hundred processes.
     private const int MaxConcurrentProbes = 2;
 
     private readonly IVideoFilePicker _filePicker;
+    private readonly IFolderPicker _folderPicker;
     private readonly IFileManager _fileManager;
     private readonly CompressionRunner _compressionRunner;
     private readonly SettingsStore _settingsStore;
@@ -53,10 +62,11 @@ public partial class QueueViewModel : ObservableObject
     private bool _wasPaused;
 
     public QueueViewModel(
-        IVideoFilePicker filePicker, IFileManager fileManager, CompressionRunner compressionRunner,
-        SettingsStore settingsStore, ILogger<QueueViewModel> logger)
+        IVideoFilePicker filePicker, IFolderPicker folderPicker, IFileManager fileManager,
+        CompressionRunner compressionRunner, SettingsStore settingsStore, ILogger<QueueViewModel> logger)
     {
         _filePicker = filePicker;
+        _folderPicker = folderPicker;
         _fileManager = fileManager;
         _compressionRunner = compressionRunner;
         _settingsStore = settingsStore;
@@ -72,7 +82,7 @@ public partial class QueueViewModel : ObservableObject
     /// and the queue only runs, once it has.
     /// </summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddVideosCommand), nameof(StartCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AddVideosCommand), nameof(AddFolderCommand), nameof(StartCommand))]
     public partial bool IsFfmpegReady { get; set; }
 
     /// <summary>
@@ -179,40 +189,36 @@ public partial class QueueViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Adds the videos at <c>paths</c> to the end of the queue. They're
+    /// Adds the videos at <c>paths</c> to the end of the queue. A path can
+    /// be a video file, or a folder, which adds the supported videos in it
+    /// and its subfolders, in order of their paths. The videos are
     /// compressed in turn if the queue is running, and otherwise wait for
     /// Start (<c>StartCommand</c>). Skips, and names in the notice
-    /// (<c>Notice</c>), anything that isn't a supported video file and any
-    /// video already waiting or being compressed. Each added video is probed
-    /// in the background, and marked failed straight away if it can't be
-    /// read.
+    /// (<c>Notice</c>), a file that isn't a supported video, a folder with
+    /// no videos in it or that can't be read, and any video already waiting
+    /// or being compressed. Each added video is probed in the background,
+    /// and marked failed straight away if it can't be read.
     /// </summary>
+    /// <remarks>
+    /// A folder's other files aren't named in the notice, since a folder of
+    /// videos often holds photos and the like too. Neither are the app's own
+    /// unfinished outputs in it, nor, when the folder holds the output
+    /// folder (<c>CompressionSettings.ResolvedOutputFolder</c>), the videos
+    /// in the output folder, which the app compressed itself.
+    /// </remarks>
     public void AddVideos(IEnumerable<string> paths)
     {
         var skipped = new List<string>();
 
         foreach (var path in paths)
         {
-            var fileName = Path.GetFileName(path);
-
             if (Directory.Exists(path))
             {
-                skipped.Add($"{fileName} (a folder)");
-            }
-            else if (!VideoFileDefinitions.SupportedExtensions.Contains(Path.GetExtension(path)))
-            {
-                skipped.Add($"{fileName} (not a supported video type)");
-            }
-            else if (Items.Any(item => item.Status is QueueItemStatus.Waiting or QueueItemStatus.Compressing
-                && PathComparer.Equals(item.InputPath, path)))
-            {
-                skipped.Add($"{fileName} (already in the queue)");
+                AddFolder(path, skipped);
             }
             else
             {
-                var item = new QueueItemViewModel(path);
-                Items.Add(item);
-                StartProbe(item);
+                AddFile(path, skipped);
             }
         }
 
@@ -220,7 +226,9 @@ public partial class QueueViewModel : ObservableObject
         {
             0 => null,
             1 => $"Skipped {skipped[0]}.",
-            _ => $"Skipped {skipped.Count} files: {string.Join(", ", skipped)}.",
+            <= MaxSkippedNamed => $"Skipped {skipped.Count} files: {string.Join(", ", skipped)}.",
+            _ => $"Skipped {skipped.Count} files: {string.Join(", ", skipped.Take(MaxSkippedNamed))} " +
+                $"and {skipped.Count - MaxSkippedNamed} more.",
         };
     }
 
@@ -264,6 +272,18 @@ public partial class QueueViewModel : ObservableObject
         if (paths.Count > 0)
         {
             AddVideos(paths);
+        }
+    }
+
+    // Adds every video in the chosen folder and its subfolders. The picker
+    // opens wherever the system last left it.
+    [RelayCommand(CanExecute = nameof(CanAddVideos))]
+    private async Task AddFolderAsync()
+    {
+        var folder = await _folderPicker.PickFolderAsync("Choose a folder of videos to compress", startFolder: null);
+        if (folder is not null)
+        {
+            AddVideos([folder]);
         }
     }
 
@@ -526,6 +546,105 @@ public partial class QueueViewModel : ObservableObject
             CurrentItem = null;
             OnQueueChanged();
         }
+    }
+
+    // Adds one file, or says why it was skipped.
+    private void AddFile(string path, List<string> skipped)
+    {
+        var fileName = Path.GetFileName(path);
+
+        if (!VideoFileDefinitions.SupportedExtensions.Contains(Path.GetExtension(path)))
+        {
+            skipped.Add($"{fileName} (not a supported video type)");
+        }
+        else if (Items.Any(item => item.Status is QueueItemStatus.Waiting or QueueItemStatus.Compressing
+            && PathComparer.Equals(item.InputPath, path)))
+        {
+            skipped.Add($"{fileName} (already in the queue)");
+        }
+        else
+        {
+            var item = new QueueItemViewModel(path);
+            Items.Add(item);
+            StartProbe(item);
+        }
+    }
+
+    // Adds the videos in a folder and its subfolders, or says why there
+    // were none to add.
+    private void AddFolder(string folder, List<string> skipped)
+    {
+        // A drive's root, such as D:\, has no name of its own.
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) is { Length: > 0 } folderName
+            ? folderName
+            : folder;
+
+        List<string> videos;
+        try
+        {
+            videos = FindVideos(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not look for videos in {Folder}", folder);
+            skipped.Add($"{name} (couldn't be read)");
+            return;
+        }
+
+        if (videos.Count == 0)
+        {
+            skipped.Add($"{name} (no videos in it)");
+            return;
+        }
+
+        foreach (var video in videos)
+        {
+            AddFile(video, skipped);
+        }
+    }
+
+    // The supported videos in a folder and its subfolders, in order of
+    // their paths. Hidden and system files, and subfolders that can't be
+    // read, are left out, as are the app's own unfinished outputs. So are
+    // the videos in the output folder, which the app compressed itself,
+    // when it's somewhere inside the folder; adding the output folder
+    // itself, or a folder inside it, still adds them.
+    private List<string> FindVideos(string folder)
+    {
+        var outputFolder = _settingsStore.Current.ResolvedOutputFolder;
+        var leaveOutOutputs = !IsSameOrInside(folder, outputFolder);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
+
+        // .NET follows symbolic links and junctions into the folders they
+        // point to, so one pointing back up the tree would loop until the
+        // path got too long. Those aren't searched; other folders that are
+        // reparse points, such as OneDrive's, are.
+        var files = new FileSystemEnumerable<string>(folder, (ref entry) => entry.ToFullPath(), options)
+        {
+            ShouldIncludePredicate = (ref entry) => !entry.IsDirectory,
+            ShouldRecursePredicate = (ref entry) =>
+                !entry.Attributes.HasFlag(FileAttributes.ReparsePoint) || entry.ToFileSystemInfo().LinkTarget is null,
+        };
+
+        return
+        [
+            .. files
+                .Where(path => VideoFileDefinitions.SupportedExtensions.Contains(Path.GetExtension(path))
+                    && !OutputNaming.IsTemporaryFileName(Path.GetFileName(path))
+                    && !(leaveOutOutputs && IsSameOrInside(Path.GetDirectoryName(path)!, outputFolder)))
+                .Order(PathComparer),
+        ];
+    }
+
+    // Whether a path is the given folder or somewhere inside it.
+    private static bool IsSameOrInside(string path, string folder)
+    {
+        var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        var fullFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+
+        // A drive's root keeps its separator, D:\, when trimmed.
+        var prefix = Path.EndsInDirectorySeparator(fullFolder) ? fullFolder : fullFolder + Path.DirectorySeparatorChar;
+        return PathComparer.Equals(fullPath, fullFolder) || fullPath.StartsWith(prefix, PathComparison);
     }
 
     // What to tell the user about a failure. Explained failures carry their
