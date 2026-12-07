@@ -112,6 +112,7 @@ public sealed class SettingsStore
                 && folderValue.TryGetValue<string>(out var folder) && CompressionSettings.IsValidOutputFolder(folder)
                 ? folder
                 : defaults.OutputFolder,
+            RecycleOriginals = Read<bool>(root, "recycleOriginals") ?? defaults.RecycleOriginals,
         };
     }
 

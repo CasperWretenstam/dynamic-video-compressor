@@ -12,6 +12,7 @@ public class QueueViewModelTests : IDisposable
     private readonly TempFolder _settingsFolder = new();
     private readonly FakeCompressionService _compressionService = new();
     private readonly FakeFileManager _fileManager = new();
+    private readonly FakeRecycleBin _recycleBin = new();
     private readonly SettingsStore _settings;
 
     public QueueViewModelTests()
@@ -30,7 +31,7 @@ public class QueueViewModelTests : IDisposable
     private QueueViewModel CreateQueue(bool ffmpegReady = true, params string[] pickedPaths) => new(
         new FakeFilePicker(pickedPaths),
         _fileManager,
-        new CompressionRunner(_compressionService, NullLogger<CompressionRunner>.Instance),
+        new CompressionRunner(_compressionService, _recycleBin, NullLogger<CompressionRunner>.Instance),
         _settings,
         NullLogger<QueueViewModel>.Instance)
     {
@@ -820,5 +821,38 @@ public class QueueViewModelTests : IDisposable
         await queue.WhenIdleAsync();
 
         Assert.Equal("4 bytes → 7 bytes, 75% larger than the original", Item(queue, clip).SizeChange);
+    }
+
+    [Fact]
+    public async Task ADoneVideo_SaysItsOriginalWasRecycled()
+    {
+        var clip = _sources.File("clip.mov", new string('x', 2048));
+        _settings.Update(_settings.Current with { RecycleOriginals = true });
+        var queue = CreateQueue();
+
+        AddAndStart(queue, clip);
+        await queue.WhenIdleAsync();
+
+        Assert.Equal(
+            $"Saved to {Path.Combine(_output.Path, "clip.mp4")}{Environment.NewLine}Moved the original to the Recycle Bin.",
+            Item(queue, clip).Details);
+        Assert.Equal([clip], _recycleBin.Paths);
+    }
+
+    [Fact]
+    public async Task ADoneVideo_SaysWhyItsOriginalWasKept()
+    {
+        var clip = _sources.File("clip.mov", "tiny");
+        _settings.Update(_settings.Current with { RecycleOriginals = true });
+        var queue = CreateQueue();
+
+        AddAndStart(queue, clip);
+        await queue.WhenIdleAsync();
+
+        Assert.Equal(
+            $"Saved to {Path.Combine(_output.Path, "clip.mp4")}{Environment.NewLine}" +
+            "Kept the original, since the compressed video isn't smaller than it.",
+            Item(queue, clip).Details);
+        Assert.True(File.Exists(clip));
     }
 }

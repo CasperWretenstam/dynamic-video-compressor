@@ -41,6 +41,7 @@ public class SettingsStoreTests : IDisposable
             AimForFileSize = true,
             TargetSizeMb = 9.5m,
             OutputFolder = _folder.Path,
+            RecycleOriginals = true,
         };
 
         CreateStore().Update(settings);
@@ -58,6 +59,7 @@ public class SettingsStoreTests : IDisposable
         Assert.Contains("\"quality\": \"Balanced\"", json);
         Assert.Contains("\"maxShortSide\": null", json);
         Assert.Contains("\"outputFolder\": null", json);
+        Assert.Contains("\"recycleOriginals\": false", json);
         Assert.DoesNotContain("resolvedOutputFolder", json, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("targetSizeBytes", json, StringComparison.OrdinalIgnoreCase);
     }
@@ -97,7 +99,8 @@ public class SettingsStoreTests : IDisposable
               "maxFps": 60,
               "encoderPreset": "veryfast",
               "aimForFileSize": "yes",
-              "targetSizeMb": -5
+              "targetSizeMb": -5,
+              "recycleOriginals": 1
             }
             """);
 
@@ -109,6 +112,7 @@ public class SettingsStoreTests : IDisposable
         Assert.Equal("veryfast", settings.EncoderPreset);
         Assert.Equal(CompressionSettings.Default.AimForFileSize, settings.AimForFileSize);
         Assert.Equal(CompressionSettings.Default.TargetSizeMb, settings.TargetSizeMb);
+        Assert.Equal(CompressionSettings.Default.RecycleOriginals, settings.RecycleOriginals);
     }
 
     [Fact]

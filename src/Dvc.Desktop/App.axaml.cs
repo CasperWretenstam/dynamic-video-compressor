@@ -80,6 +80,7 @@ public partial class App : Application
 
         builder.Services.AddSingleton<IVideoCompressionService, VideoCompressionService>();
         builder.Services.AddSingleton<FfmpegCheck>();
+        builder.Services.AddSingleton<IRecycleBin, RecycleBin>();
         builder.Services.AddSingleton<CompressionRunner>();
         builder.Services.AddSingleton<IAppUpdater, VelopackUpdater>();
         builder.Services.AddSingleton<SettingsStore>();

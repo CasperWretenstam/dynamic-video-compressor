@@ -135,6 +135,27 @@ internal sealed class FakeCompressionService : IVideoCompressionService
     }
 }
 
+// Stands in for the Recycle Bin, so tests never fill the real one: records
+// each file it's given and, if the outcome it's set to give is Recycled,
+// deletes it.
+internal sealed class FakeRecycleBin : IRecycleBin
+{
+    public RecycleOutcome Outcome { get; set; } = RecycleOutcome.Recycled;
+
+    public List<string> Paths { get; } = [];
+
+    public RecycleOutcome MoveToRecycleBin(string path)
+    {
+        Paths.Add(path);
+        if (Outcome == RecycleOutcome.Recycled)
+        {
+            File.Delete(path);
+        }
+
+        return Outcome;
+    }
+}
+
 // Returns fixed paths, or none as if the user cancelled the picker.
 internal sealed class FakeFilePicker(params string[] paths) : IVideoFilePicker
 {

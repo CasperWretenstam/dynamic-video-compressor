@@ -21,7 +21,7 @@ public class MainWindowViewModelTests : IDisposable
             new QueueViewModel(
                 new FakeFilePicker(),
                 fileManager,
-                new CompressionRunner(new FakeCompressionService(), NullLogger<CompressionRunner>.Instance),
+                new CompressionRunner(new FakeCompressionService(), new FakeRecycleBin(), NullLogger<CompressionRunner>.Instance),
                 settings,
                 NullLogger<QueueViewModel>.Instance),
             new SettingsViewModel(settings, new FakeFolderPicker(), fileManager),
