@@ -9,8 +9,8 @@
         <Border Classes="dropZone"
                 IsVisible="{Binding IsEmpty}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="4">
-                <TextBlock Classes="title" HorizontalAlignment="Center" Text="Drop videos here" />
-                <TextBlock Classes="secondary" HorizontalAlignment="Center" Text="or click Add videos" />
+                <TextBlock Classes="title" HorizontalAlignment="Center" Text="Drop videos or folders here" />
+                <TextBlock Classes="secondary" HorizontalAlignment="Center" Text="or click Add videos or Add folder" />
             </StackPanel>
         </Border>
 

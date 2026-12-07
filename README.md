@@ -187,7 +187,7 @@ A copy run from source doesn't update itself.
 
 ### Using it
 
-Click **Add videos** and pick one or more videos (`.mp4`, `.mov`, `.mkv`, `.avi`, `.webm`, `.flv`, `.wmv` or `.m4v`), or drag them onto the window. They join the queue, and nothing is compressed until you click **Start**, so you can check the settings first. The videos are then compressed one at a time, in the order added. Videos added while the queue is running join in; once it has finished, newly added videos wait for **Start** again.
+Click **Add videos** and pick one or more videos (`.mp4`, `.mov`, `.mkv`, `.avi`, `.webm`, `.flv`, `.wmv` or `.m4v`), click **Add folder** to add every video in a folder and its subfolders, or drag videos and folders onto the window. They join the queue, and nothing is compressed until you click **Start**, so you can check the settings first. The videos are then compressed one at a time, in the order added. Videos added while the queue is running join in; once it has finished, newly added videos wait for **Start** again.
 
 Each video in the list shows its resolution, duration, framerate and size a moment after it's added. A file that turns out not to be a readable video is marked failed straight away, with why. The video being compressed has a progress bar with the percentage done. After the first few seconds, an estimate of the time left appears beside the bar. A finished video shows where the file went and how much smaller it came out (e.g. "45.2 MB → 12.1 MB, 73% smaller"); a video that came out larger than the original says so. The status bar shows how far through the queue you are (e.g. "3 of 8 done"), and the app's version at its right end. Mention the version when reporting a problem.
 
@@ -197,7 +197,7 @@ Each video in the list shows its resolution, duration, framerate and size a mome
 - **Retry** puts a failed video back at the end of the queue. It's compressed in turn if the queue is running, and otherwise waits for **Start**. A video that couldn't be read is checked again, so you can fix or replace the file and retry.
 - **Clear finished** removes done and failed videos from the list. The compressed files stay where they are.
 
-Files that aren't supported videos, folders, and videos already in the queue are skipped, with a message naming them. The queue isn't saved: closing the app while videos are waiting or one is being compressed asks first, then stops the compression and empties the queue.
+Files that aren't supported videos and videos already in the queue are skipped, with a message naming them. A folder adds its videos, subfolders included, in alphabetical order of their paths, and quietly passes over everything else in it, such as photos; a folder with no videos in it is named in the message. If your output folder is inside the folder you add (as the default one is inside Videos), the videos in it aren't added, since the app compressed those already; add the output folder itself if you do want them. The queue isn't saved: closing the app while videos are waiting or one is being compressed asks first, then stops the compression and empties the queue.
 
 ### Where output goes
 

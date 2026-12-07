@@ -21,6 +21,9 @@
                     <Button Classes="accent"
                             Content="Add videos"
                             Command="{Binding Queue.AddVideosCommand}" />
+                    <Button Content="Add folder"
+                            ToolTip.Tip="Add every video in a folder and its subfolders"
+                            Command="{Binding Queue.AddFolderCommand}" />
                     <!-- One of Start, Pause and Resume shows at a time. -->
                     <Button Content="Start"
                             ToolTip.Tip="Compress the waiting videos, one at a time"
