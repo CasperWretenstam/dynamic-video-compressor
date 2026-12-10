@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Dvc.Core.Definitions;
 using Microsoft.Extensions.Logging;
 
@@ -16,6 +17,9 @@ public sealed class SettingsStore
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
+        // Choices such as the compression method as names ("fileSize"),
+        // not numbers.
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
     private readonly ILogger<SettingsStore> _logger;
@@ -104,7 +108,7 @@ public sealed class SettingsStore
             MaxFps = ReadCap(root, "maxFps", defaults.MaxFps,
                 (double value) => CompressionSettings.IsValidMaxFps(value)),
             EncoderPreset = ReadName(root, "encoderPreset", EncoderPresetDefinitions.Presets.Keys) ?? defaults.EncoderPreset,
-            AimForFileSize = Read<bool>(root, "aimForFileSize") ?? defaults.AimForFileSize,
+            Method = ReadMethod(root) ?? defaults.Method,
             TargetSizeMb = Read<decimal>(root, "targetSizeMb") is { } size && CompressionSettings.IsValidTargetSizeMb(size)
                 ? size
                 : defaults.TargetSizeMb,
@@ -135,6 +139,27 @@ public sealed class SettingsStore
         }
 
         return Parse(json);
+    }
+
+    // The compression method, as its own value, or else from the check box
+    // earlier versions stored instead ("aimForFileSize"), so a user who
+    // updates keeps the method they had. Null if neither is usable.
+    private static CompressionMethod? ReadMethod(JsonObject root)
+    {
+        if (root["method"] is JsonValue value && value.TryGetValue<string>(out var text)
+            && Enum.TryParse<CompressionMethod>(text, ignoreCase: true, out var method)
+            && Enum.IsDefined(method)
+            && !int.TryParse(text, out _))
+        {
+            return method;
+        }
+
+        return Read<bool>(root, "aimForFileSize") switch
+        {
+            true => CompressionMethod.FileSize,
+            false => CompressionMethod.Quality,
+            null => null,
+        };
     }
 
     // A value of the given type, or null if it's missing or of another type.

@@ -14,6 +14,85 @@
                            TextWrapping="Wrap" />
             </StackPanel>
 
+            <!-- Compression: the method, the setting it uses, then what
+                 applies to both. -->
+            <TextBlock Classes="sectionTitle" Text="Compression" />
+
+            <!-- The method switch: one of the two is always picked. -->
+            <Grid ColumnDefinitions="*,*">
+                <RadioButton Classes="segment first"
+                             GroupName="CompressionMethod"
+                             Content="File size"
+                             IsChecked="{Binding IsFileSizeMethod}" />
+                <RadioButton Grid.Column="1"
+                             Classes="segment last"
+                             GroupName="CompressionMethod"
+                             Content="Quality"
+                             IsChecked="{Binding IsQualityMethod}" />
+            </Grid>
+
+            <StackPanel Spacing="4" IsVisible="{Binding IsFileSizeMethod}">
+                <TextBlock Classes="title" Text="File size" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}">
+                    <NumericUpDown Width="140"
+                                   Value="{Binding TargetSizeMb}"
+                                   Minimum="{x:Static services:CompressionSettings.MinTargetSizeMb}"
+                                   Maximum="{x:Static services:CompressionSettings.MaxTargetSizeMb}"
+                                   Increment="1"
+                                   FormatString="0.##" />
+                    <TextBlock VerticalAlignment="Center" Text="MB" />
+                </StackPanel>
+                <TextBlock Classes="secondary"
+                           Text="Encodes in two passes to land just under this size. The quality then depends on how long and how complex the video is."
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding IsQualityMethod}">
+                <TextBlock Classes="title" Text="Quality" />
+                <ComboBox HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding QualityOptions}"
+                          SelectedItem="{Binding SelectedQuality}" />
+                <TextBlock Classes="secondary"
+                           Text="{Binding SelectedQuality.Description}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+                <TextBlock Classes="title" Text="Resolution" />
+                <ComboBox HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding ResolutionOptions}"
+                          SelectedItem="{Binding SelectedResolution}" />
+                <TextBlock Classes="secondary"
+                           Text="Never upscales: a smaller video keeps its own resolution."
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="4">
+                <TextBlock Classes="title" Text="Framerate" />
+                <ComboBox HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding FramerateOptions}"
+                          SelectedItem="{Binding SelectedFramerate}" />
+                <TextBlock Classes="secondary"
+                           Text="Never raised: a slower video keeps its own framerate."
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Expander Header="Advanced" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="title" Text="Encoder preset" />
+                    <ComboBox HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding PresetOptions}"
+                              SelectedItem="{Binding SelectedPreset}" />
+                    <TextBlock Classes="secondary"
+                               Text="{Binding SelectedPreset.Description}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Expander>
+
+            <!-- Output: where compressed videos go, and what happens to the
+                 originals. -->
+            <TextBlock Classes="sectionTitle" Text="Output" />
+
             <StackPanel Spacing="4">
                 <TextBlock Classes="title" Text="Save to" />
                 <SelectableTextBlock Text="{Binding OutputFolder}" TextWrapping="Wrap" />
@@ -43,74 +122,6 @@
                            Text="An original is kept if its compression fails or is stopped, if the compressed video isn't smaller, or if its drive has no Recycle Bin."
                            TextWrapping="Wrap" />
             </StackPanel>
-
-            <StackPanel Spacing="4">
-                <TextBlock Classes="title" Text="Quality" />
-                <ComboBox HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding QualityOptions}"
-                          SelectedItem="{Binding SelectedQuality}"
-                          IsEnabled="{Binding IsQualityEnabled}" />
-                <TextBlock Classes="secondary"
-                           Text="{Binding SelectedQuality.Description}"
-                           TextWrapping="Wrap"
-                           IsVisible="{Binding IsQualityEnabled}" />
-                <TextBlock Classes="secondary"
-                           Text="Not used while aiming for a file size (under Advanced)."
-                           TextWrapping="Wrap"
-                           IsVisible="{Binding AimForFileSize}" />
-            </StackPanel>
-
-            <StackPanel Spacing="4">
-                <TextBlock Classes="title" Text="Resolution" />
-                <ComboBox HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding ResolutionOptions}"
-                          SelectedItem="{Binding SelectedResolution}" />
-                <TextBlock Classes="secondary"
-                           Text="Never upscales: a smaller video keeps its own resolution."
-                           TextWrapping="Wrap" />
-            </StackPanel>
-
-            <StackPanel Spacing="4">
-                <TextBlock Classes="title" Text="Framerate" />
-                <ComboBox HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding FramerateOptions}"
-                          SelectedItem="{Binding SelectedFramerate}" />
-                <TextBlock Classes="secondary"
-                           Text="Never raised: a slower video keeps its own framerate."
-                           TextWrapping="Wrap" />
-            </StackPanel>
-
-            <Expander Header="Advanced" HorizontalAlignment="Stretch">
-                <StackPanel Spacing="16">
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="title" Text="Encoder preset" />
-                        <ComboBox HorizontalAlignment="Stretch"
-                                  ItemsSource="{Binding PresetOptions}"
-                                  SelectedItem="{Binding SelectedPreset}" />
-                        <TextBlock Classes="secondary"
-                                   Text="{Binding SelectedPreset.Description}"
-                                   TextWrapping="Wrap" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="4">
-                        <CheckBox Content="Aim for a file size instead of a quality"
-                                  IsChecked="{Binding AimForFileSize}" />
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}">
-                            <NumericUpDown Width="140"
-                                           Value="{Binding TargetSizeMb}"
-                                           Minimum="{x:Static services:CompressionSettings.MinTargetSizeMb}"
-                                           Maximum="{x:Static services:CompressionSettings.MaxTargetSizeMb}"
-                                           Increment="1"
-                                           FormatString="0.##"
-                                           IsEnabled="{Binding AimForFileSize}" />
-                            <TextBlock VerticalAlignment="Center" Text="MB" />
-                        </StackPanel>
-                        <TextBlock Classes="secondary"
-                                   Text="Encodes in two passes to land just under this size. The quality then depends on how long and how complex the video is."
-                                   TextWrapping="Wrap" />
-                    </StackPanel>
-                </StackPanel>
-            </Expander>
 
             <Button Content="Reset to defaults"
                     Command="{Binding ResetToDefaultsCommand}" />

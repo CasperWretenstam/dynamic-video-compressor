@@ -40,7 +40,7 @@ public class SettingsViewModelTests : IDisposable
             MaxShortSide = null,
             MaxFps = 24,
             EncoderPreset = "medium",
-            AimForFileSize = true,
+            Method = CompressionMethod.Quality,
             TargetSizeMb = 50,
             OutputFolder = _folder.Path,
             RecycleOriginals = true,
@@ -52,8 +52,9 @@ public class SettingsViewModelTests : IDisposable
         Assert.Equal("Original", viewModel.SelectedResolution?.Label);
         Assert.Equal(24, viewModel.SelectedFramerate?.Value);
         Assert.Equal("medium", viewModel.SelectedPreset?.Value);
-        Assert.True(viewModel.AimForFileSize);
-        Assert.False(viewModel.IsQualityEnabled);
+        Assert.Equal(CompressionMethod.Quality, viewModel.Method);
+        Assert.True(viewModel.IsQualityMethod);
+        Assert.False(viewModel.IsFileSizeMethod);
         Assert.Equal(50, viewModel.TargetSizeMb);
         Assert.Equal(_folder.Path, viewModel.OutputFolder);
         Assert.True(viewModel.RecycleOriginals);
@@ -73,6 +74,7 @@ public class SettingsViewModelTests : IDisposable
 
         var expected = new CompressionSettings
         {
+            Method = CompressionMethod.FileSize,
             Quality = "HigherQuality",
             MaxShortSide = 720,
             MaxFps = null,
@@ -84,18 +86,65 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void AimingForAFileSize_SavesTheSizeAndDisablesTheQualityChoice()
+    public void ByDefault_AimsForAFileSizeAndShowsOnlyThatMethodsSetting()
+    {
+        var viewModel = CreateViewModel(TestSettings.Store(_folder));
+
+        Assert.Equal(CompressionMethod.FileSize, viewModel.Method);
+        Assert.True(viewModel.IsFileSizeMethod);
+        Assert.False(viewModel.IsQualityMethod);
+        Assert.Equal(10, viewModel.TargetSizeMb);
+    }
+
+    [Fact]
+    public void SwitchingToQuality_SavesTheMethodAndShowsOnlyTheQualitySetting()
+    {
+        var store = TestSettings.Store(_folder);
+        var viewModel = CreateViewModel(store);
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        viewModel.IsQualityMethod = true;
+
+        Assert.False(viewModel.IsFileSizeMethod);
+        Assert.True(viewModel.IsQualityMethod);
+        Assert.Contains(nameof(SettingsViewModel.IsFileSizeMethod), changed);
+        Assert.Contains(nameof(SettingsViewModel.IsQualityMethod), changed);
+        Assert.Equal(CompressionMethod.Quality, store.Current.Method);
+        Assert.Null(store.Current.CreateRequest("clip.mov").TargetSizeBytes);
+    }
+
+    [Fact]
+    public void UnpickingAMethod_KeepsIt()
     {
         var store = TestSettings.Store(_folder);
         var viewModel = CreateViewModel(store);
 
-        viewModel.AimForFileSize = true;
-        viewModel.TargetSizeMb = 9.5m;
+        // What an option button reports for the one being switched away from.
+        viewModel.IsFileSizeMethod = false;
 
-        Assert.False(viewModel.IsQualityEnabled);
-        Assert.True(store.Current.AimForFileSize);
-        Assert.Equal(9.5m, store.Current.TargetSizeMb);
-        Assert.Null(store.Current.CreateRequest("clip.mov").QualityPreference);
+        Assert.Equal(CompressionMethod.FileSize, store.Current.Method);
+    }
+
+    [Fact]
+    public void EachMethodsSetting_SurvivesSwitchingBackAndForthAndRestarting()
+    {
+        var store = TestSettings.Store(_folder);
+        var viewModel = CreateViewModel(store);
+
+        viewModel.TargetSizeMb = 9.5m;
+        viewModel.IsQualityMethod = true;
+        viewModel.SelectedQuality = viewModel.QualityOptions.Single(option => option.Value == "SmallerSize");
+        viewModel.IsFileSizeMethod = true;
+
+        var reopened = CreateViewModel(TestSettings.Store(_folder));
+        Assert.Equal(9.5m, reopened.TargetSizeMb);
+        Assert.Equal("SmallerSize", reopened.SelectedQuality?.Value);
+        Assert.True(reopened.IsFileSizeMethod);
+
+        reopened.IsQualityMethod = true;
+        Assert.Equal("SmallerSize", TestSettings.Store(_folder).Current.Quality);
+        Assert.Equal(9.5m, TestSettings.Store(_folder).Current.TargetSizeMb);
     }
 
     [Theory]
@@ -120,7 +169,7 @@ public class SettingsViewModelTests : IDisposable
         Assert.False(viewModel.ResetToDefaultsCommand.CanExecute(null));
 
         viewModel.SelectedPreset = viewModel.PresetOptions.Single(option => option.Value == "ultrafast");
-        viewModel.AimForFileSize = true;
+        viewModel.IsQualityMethod = true;
         viewModel.RecycleOriginals = true;
         Assert.True(viewModel.ResetToDefaultsCommand.CanExecute(null));
 
@@ -129,7 +178,7 @@ public class SettingsViewModelTests : IDisposable
         Assert.Equal(CompressionSettings.Default, store.Current);
         Assert.Equal(CompressionSettings.Default, TestSettings.Store(_folder).Current);
         Assert.Equal("slow", viewModel.SelectedPreset?.Value);
-        Assert.False(viewModel.AimForFileSize);
+        Assert.True(viewModel.IsFileSizeMethod);
         Assert.False(viewModel.RecycleOriginals);
         Assert.False(viewModel.ResetToDefaultsCommand.CanExecute(null));
     }

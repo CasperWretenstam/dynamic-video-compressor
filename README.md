@@ -201,7 +201,7 @@ Files that aren't supported videos and videos already in the queue are skipped, 
 
 ### Where output goes
 
-Compressed videos go to the folder shown under **Save to** at the top of the settings panel. By default that's the `Dynamic Video Compressor` folder in your Videos folder (`Videos\Dynamic Video Compressor`), which is created when first needed.
+Compressed videos go to the folder shown under **Save to**, in the settings panel's **Output** section. By default that's the `Dynamic Video Compressor` folder in your Videos folder (`Videos\Dynamic Video Compressor`), which is created when first needed.
 
 - **Change…** picks another folder, including the source videos' own folder. The choice is remembered, and applies to every video that hasn't started compressing yet.
 - **Open** opens the folder in Explorer.
@@ -220,15 +220,25 @@ While a video is being compressed, the unfinished output is a `clip.<random lett
 
 The settings panel on the right (**Settings** in the toolbar shows or hides it) sets how every video is compressed and where it's saved. A change applies to each video that hasn't started compressing yet, including ones already waiting; the video being compressed keeps the settings it started with.
 
+**Compression** starts with the method, **File size** or **Quality**, and shows only that method's setting:
+
+- **File size** aims for a size in MB and lands just under it, encoding in two passes. The quality then depends on how long and how complex the video is. Use it to fit an upload limit.
+- **Quality** holds a quality level and lets the size follow the video: a calm video comes out small, a busy one larger.
+
+Switching method keeps the other one's setting, so switching back brings it back.
+
 | Setting | Choices | Default |
 |---|---|---|
-| Save to | Any folder (see "Where output goes") | `Videos\Dynamic Video Compressor` |
-| Quality | Smaller size, Balanced or Higher quality, each described in the panel. Ignored while aiming for a file size | Balanced |
+| Method | File size or Quality | File size |
+| File size (File size method) | A size in MB to land just under | 10 MB |
+| Quality (Quality method) | Smaller size, Balanced or Higher quality, each described in the panel | Balanced |
 | Resolution | Original, or up to 4K, 1440p, 1080p, 720p, 480p or 360p (the short side, so portrait videos work the same way) | Up to 1080p |
 | Framerate | Original, or up to 60, 30 or 24fps | Up to 30fps |
 | Encoder preset (under **Advanced**) | libx264's presets, from `ultrafast` to `placebo`, each described in the panel. Slower presets give smaller files at the same quality | `slow` |
-| Aim for a file size (under **Advanced**) | Off, or a size in MB to land just under, encoded in two passes | Off (25 MB when turned on) |
-| Original videos | Kept, or moved to the Recycle Bin once compressed | Kept |
+| Save to (under **Output**) | Any folder (see "Where output goes") | `Videos\Dynamic Video Compressor` |
+| Original videos (under **Output**) | Kept, or moved to the Recycle Bin once compressed | Kept |
+
+Resolution, framerate and the encoder preset apply to both methods. With File size, a lower resolution usually looks better than a high one squeezed into the same size.
 
 Resolution and framerate are limits, never targets: a video already smaller or slower keeps its own, so nothing is upscaled or given extra frames. **Original** keeps the source's however large. A file size too small for a video's length makes that video fail with a message saying so. Sizes are in MB of 1024 × 1024 bytes, as Windows Explorer shows them.
 
@@ -240,7 +250,7 @@ Resolution and framerate are limits, never targets: a video already smaller or s
 
 A video whose compression fails or is stopped always keeps its original. One thing is up to Windows: it deletes a file permanently instead of recycling it if the file is bigger than the Recycle Bin can hold, or if the Recycle Bin is set to delete files straight away (in the Recycle Bin's **Properties**).
 
-**Reset to defaults** restores the table's defaults. The settings are saved as you change them, to `%AppData%\Dynamic Video Compressor\settings.json`, and are kept between runs. If that file is deleted or can't be read, the app starts from the defaults; a single setting that's no longer valid falls back to its default and the rest are kept.
+**Reset to defaults** restores the table's defaults. If you used an earlier version, the app keeps the method you had: Quality, unless you'd ticked the old **Aim for a file size** box. The settings are saved as you change them, to `%AppData%\Dynamic Video Compressor\settings.json`, and are kept between runs. If that file is deleted or can't be read, the app starts from the defaults; a single setting that's no longer valid falls back to its default and the rest are kept.
 
 ### Licences
 

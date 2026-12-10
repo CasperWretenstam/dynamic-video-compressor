@@ -824,7 +824,7 @@ public class QueueViewModelTests : IDisposable
     {
         var clip = _sources.File("clip.mov");
         var queue = CreateQueue();
-        _settings.Update(_settings.Current with { AimForFileSize = true, TargetSizeMb = 0.1m });
+        _settings.Update(_settings.Current with { Method = CompressionMethod.FileSize, TargetSizeMb = 0.1m });
 
         AddAndStart(queue, clip);
         await queue.WhenIdleAsync();
