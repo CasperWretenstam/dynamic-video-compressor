@@ -25,7 +25,7 @@ public partial class MainWindowViewModel(
 
     /// <summary>
     /// The app's version (<c>AppVersion.Current</c>), shown in the status bar
-    /// so testers can say which build they're running.
+    /// so users can say which build they're running.
     /// </summary>
     public string Version { get; } = AppVersion.Current;
 

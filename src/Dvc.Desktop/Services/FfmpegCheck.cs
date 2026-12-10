@@ -64,7 +64,7 @@ public sealed class FfmpegCheck(ILogger<FfmpegCheck> logger, FfmpegLocation loca
     }
 
     // The sentence for an executable that's missing or didn't run correctly.
-    // The bundled copies are named by their full path, so a tester can say
+    // The bundled copies are named by their full path, so a user can say
     // which file is affected.
     private string Describe(RunOutcome outcome, string name, string path) => (outcome, location.IsBundled) switch
     {
