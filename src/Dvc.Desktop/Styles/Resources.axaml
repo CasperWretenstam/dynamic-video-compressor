@@ -1,10 +1,20 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="using:System">
 
     <!-- The app's own colours, with a light and a dark version each. The
          Fluent theme picks one to match the system's theme. -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+            <!-- A scrolling area's edge shadows, darkest at the edge. -->
+            <LinearGradientBrush x:Key="ScrollShadowTopBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Offset="0" Color="#22000000" />
+                <GradientStop Offset="1" Color="#00000000" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="ScrollShadowBottomBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Offset="0" Color="#00000000" />
+                <GradientStop Offset="1" Color="#22000000" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="SurfaceBrush" Color="#08000000" />
             <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#0F000000" />
             <SolidColorBrush x:Key="SurfaceSelectedBrush" Color="#0A000000" />
@@ -19,6 +29,15 @@
             <SolidColorBrush x:Key="InfoBorderBrush" Color="#99C9EF" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+            <!-- A scrolling area's edge shadows, darkest at the edge. -->
+            <LinearGradientBrush x:Key="ScrollShadowTopBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Offset="0" Color="#66000000" />
+                <GradientStop Offset="1" Color="#00000000" />
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="ScrollShadowBottomBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Offset="0" Color="#00000000" />
+                <GradientStop Offset="1" Color="#66000000" />
+            </LinearGradientBrush>
             <SolidColorBrush x:Key="SurfaceBrush" Color="#0DFFFFFF" />
             <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#17FFFFFF" />
             <SolidColorBrush x:Key="SurfaceSelectedBrush" Color="#12FFFFFF" />
@@ -53,11 +72,14 @@
     <x:Double x:Key="HeadingSpacing">6</x:Double>
     <x:Double x:Key="InfoMarkerSize">18</x:Double>
     <CornerRadius x:Key="InfoMarkerCornerRadius">9</CornerRadius>
-    <Thickness x:Key="FieldPrefixMargin">0,0,8,0</Thickness>
-    <!-- Out to the panel's edges, past its padding (PagePadding). -->
-    <Thickness x:Key="SectionHeaderMargin">-16,8,-16,0</Thickness>
-    <Thickness x:Key="SectionHeaderPadding">16,16,16,0</Thickness>
+    <!-- The settings panel's padding, open at the top for its first
+         section's line. -->
+    <Thickness x:Key="SettingsPadding">16,0,16,16</Thickness>
+    <Thickness x:Key="SectionHeaderMargin">0,8,0,0</Thickness>
+    <Thickness x:Key="SectionHeaderPadding">0,16,0,0</Thickness>
     <Thickness x:Key="IconButtonPadding">8</Thickness>
+    <x:Double x:Key="ScrollShadowHeight">12</x:Double>
+    <sys:TimeSpan x:Key="ScrollShadowFade">0:0:0.15</sys:TimeSpan>
     <x:Double x:Key="IconSize">12</x:Double>
 
     <!-- Arrows for showing and hiding the settings panel. -->

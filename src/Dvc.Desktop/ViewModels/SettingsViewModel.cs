@@ -20,14 +20,28 @@ public interface ISettingOption
     /// tooltip. Null when the label says it all.
     /// </summary>
     string? Description { get; }
+
+    /// <summary>
+    /// The choice's name as the closed list shows it once picked, which can
+    /// say more than the list's own entry ("Up to 1080p" for "1080p").
+    /// </summary>
+    string SelectedLabel { get; }
 }
 
 /// <summary>One choice in a settings list: the value it sets, and how it's shown.</summary>
 /// <param name="Value">The setting's value when this choice is picked.</param>
 /// <param name="Label">The choice's name as shown in the list.</param>
 /// <param name="Description">What picking this choice does, shown as its tooltip. Null when the label says it all.</param>
-public sealed record SettingOption<T>(T Value, string Label, string? Description = null) : ISettingOption
+/// <param name="PickedLabel">The name the closed list shows once this choice is picked. Null shows the label.</param>
+public sealed record SettingOption<T>(T Value, string Label, string? Description = null, string? PickedLabel = null)
+    : ISettingOption
 {
+    /// <summary>
+    /// The choice's name as the closed list shows it once picked: the
+    /// picked label (<c>PickedLabel</c>), or else the label.
+    /// </summary>
+    public string SelectedLabel => PickedLabel ?? Label;
+
     /// <summary>The label, which a list shows when it has no template for the choice.</summary>
     public override string ToString() => Label;
 }
@@ -100,27 +114,31 @@ public partial class SettingsViewModel : ObservableObject
     ];
 
     /// <summary>
-    /// The source's own resolution, then each cap on offer, largest first,
-    /// labelled with the resolution alone ("1080p"); the panel says it's a
-    /// limit.
+    /// The source's own resolution, then each cap on offer, largest first.
+    /// A cap is listed as the resolution alone ("1080p") and shown as a
+    /// limit once picked ("Up to 1080p").
     /// </summary>
     public IReadOnlyList<SettingOption<int?>> ResolutionOptions { get; } =
     [
         new(null, "Original", "Keeps each video's own resolution."),
         .. CompressionSettings.ShortSideCaps.Select(shortSide =>
-            new SettingOption<int?>(shortSide, ResolutionLabel(shortSide))),
+            new SettingOption<int?>(
+                shortSide, ResolutionLabel(shortSide), PickedLabel: $"Up to {ResolutionLabel(shortSide)}")),
     ];
 
     /// <summary>
-    /// The source's own framerate, then each cap on offer, highest first,
-    /// labelled with the framerate alone ("30 fps"); the panel says it's a
-    /// limit.
+    /// The source's own framerate, then each cap on offer, highest first.
+    /// A cap is listed as the framerate alone ("30 fps") and shown as a
+    /// limit once picked ("Up to 30 fps").
     /// </summary>
     public IReadOnlyList<SettingOption<double?>> FramerateOptions { get; } =
     [
         new(null, "Original", "Keeps each video's own framerate."),
         .. CompressionSettings.FpsCaps.Select(fps =>
-            new SettingOption<double?>(fps, $"{fps.ToString(CultureInfo.InvariantCulture)} fps")),
+            new SettingOption<double?>(
+                fps,
+                $"{fps.ToString(CultureInfo.InvariantCulture)} fps",
+                PickedLabel: $"Up to {fps.ToString(CultureInfo.InvariantCulture)} fps")),
     ];
 
     /// <summary>The encoder presets, fastest first, each with what it gives.</summary>
@@ -157,25 +175,11 @@ public partial class SettingsViewModel : ObservableObject
 
     /// <summary>The resolution cap picked, or the choice to keep the source's resolution.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsResolutionLimited))]
     public partial SettingOption<int?>? SelectedResolution { get; set; }
-
-    /// <summary>
-    /// Whether the resolution picked (<c>SelectedResolution</c>) is a cap
-    /// rather than the source's own, which the panel marks with "Up to".
-    /// </summary>
-    public bool IsResolutionLimited => SelectedResolution is { Value: not null };
 
     /// <summary>The framerate cap picked, or the choice to keep the source's framerate.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFramerateLimited))]
     public partial SettingOption<double?>? SelectedFramerate { get; set; }
-
-    /// <summary>
-    /// Whether the framerate picked (<c>SelectedFramerate</c>) is a cap
-    /// rather than the source's own, which the panel marks with "Up to".
-    /// </summary>
-    public bool IsFramerateLimited => SelectedFramerate is { Value: not null };
 
     /// <summary>The encoder preset picked.</summary>
     [ObservableProperty]

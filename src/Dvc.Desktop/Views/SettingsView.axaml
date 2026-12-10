@@ -12,150 +12,156 @@
         <Style Selector="ComboBox.described ComboBoxItem" x:DataType="vm:ISettingOption">
             <Setter Property="ToolTip.Tip" Value="{Binding Description}" />
         </Style>
+
+        <!-- The closed list shows the picked choice by its picked name, such
+             as "Up to 1080p" for the list's "1080p". -->
+        <Style Selector="ComboBox.described">
+            <Setter Property="SelectionBoxItemTemplate">
+                <DataTemplate x:DataType="vm:ISettingOption">
+                    <TextBlock Text="{Binding SelectedLabel}" />
+                </DataTemplate>
+            </Setter>
+        </Style>
     </UserControl.Styles>
 
     <!-- The panel's title and its hide button are in the main window, above
-         this. -->
-    <ScrollViewer>
-        <StackPanel Margin="{StaticResource PagePadding}" Spacing="16">
-            <!-- Compression: the method, the setting it uses, then what
-                 applies to both. -->
-            <Border Classes="sectionHeader">
-                <TextBlock Classes="sectionTitle" Text="Compression" />
-            </Border>
+         this. The shadows over the top and bottom edges show while there are
+         settings out of view that way (set in code-behind). -->
+    <Panel>
+        <ScrollViewer x:Name="SettingsScroll">
+            <!-- No padding at the top: the first section's line sits right
+                 under the panel's title, level with the toolbar's lower edge. -->
+            <StackPanel Margin="{StaticResource SettingsPadding}" Spacing="16">
+                <!-- Compression: the method, the setting it uses, then what
+                     applies to both. -->
+                <Border Classes="sectionHeader">
+                    <TextBlock Classes="sectionTitle" Text="Compression" />
+                </Border>
 
-            <!-- The method switch: one of the two is always picked. -->
-            <Grid ColumnDefinitions="*,*">
-                <RadioButton Classes="segment first"
-                             GroupName="CompressionMethod"
-                             Content="File size"
-                             ToolTip.Tip="Each video comes out just under the size you set. Good for upload limits."
-                             IsChecked="{Binding IsFileSizeMethod}" />
-                <RadioButton Grid.Column="1"
-                             Classes="segment last"
-                             GroupName="CompressionMethod"
-                             Content="Quality"
-                             ToolTip.Tip="Keeps the quality you pick. The size depends on the video."
-                             IsChecked="{Binding IsQualityMethod}" />
-            </Grid>
+                <!-- The method switch: one of the two is always picked. -->
+                <Grid ColumnDefinitions="*,*">
+                    <RadioButton Classes="segment first"
+                                 GroupName="CompressionMethod"
+                                 Content="File size"
+                                 ToolTip.Tip="Each video comes out just under the size you set. Good for upload limits."
+                                 IsChecked="{Binding IsFileSizeMethod}" />
+                    <RadioButton Grid.Column="1"
+                                 Classes="segment last"
+                                 GroupName="CompressionMethod"
+                                 Content="Quality"
+                                 ToolTip.Tip="Keeps the quality you pick. The size depends on the video."
+                                 IsChecked="{Binding IsQualityMethod}" />
+                </Grid>
 
-            <StackPanel Spacing="4" IsVisible="{Binding IsFileSizeMethod}">
-                <controls:SettingHeading Text="File size"
-                                         Tip="Each video comes out just under this size." />
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}">
-                    <NumericUpDown Width="140"
-                                   Value="{Binding TargetSizeMb}"
-                                   Minimum="{x:Static services:CompressionSettings.MinTargetSizeMb}"
-                                   Maximum="{x:Static services:CompressionSettings.MaxTargetSizeMb}"
-                                   Increment="1"
-                                   FormatString="0.##" />
-                    <TextBlock VerticalAlignment="Center" Text="MB" />
+                <StackPanel Spacing="4" IsVisible="{Binding IsFileSizeMethod}">
+                    <controls:SettingHeading Text="File size"
+                                             Tip="Each video comes out just under this size." />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}">
+                        <NumericUpDown Width="140"
+                                       Value="{Binding TargetSizeMb}"
+                                       Minimum="{x:Static services:CompressionSettings.MinTargetSizeMb}"
+                                       Maximum="{x:Static services:CompressionSettings.MaxTargetSizeMb}"
+                                       Increment="1"
+                                       FormatString="0.##" />
+                        <TextBlock VerticalAlignment="Center" Text="MB" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
 
-            <StackPanel Spacing="4" IsVisible="{Binding IsQualityMethod}">
-                <controls:SettingHeading Text="Quality" />
-                <ComboBox Classes="described"
-                          HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding QualityOptions}"
-                          SelectedItem="{Binding SelectedQuality}"
-                          ToolTip.Tip="{Binding SelectedQuality.Description}" />
+                <StackPanel Spacing="4" IsVisible="{Binding IsQualityMethod}">
+                    <controls:SettingHeading Text="Quality" />
+                    <ComboBox Classes="described"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding QualityOptions}"
+                              SelectedItem="{Binding SelectedQuality}"
+                              ToolTip.Tip="{Binding SelectedQuality.Description}" />
 
-                <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding IsCustomQuality}">
-                    <controls:SettingHeading Text="CRF"
-                                             Tip="Lower means better quality and larger files. 23 is balanced; 18 looks like the source." />
-                    <NumericUpDown Width="140"
-                                   HorizontalAlignment="Left"
-                                   Value="{Binding CustomCrf}"
-                                   Minimum="{x:Static services:CompressionSettings.MinCustomCrf}"
-                                   Maximum="{x:Static services:CompressionSettings.MaxCustomCrf}"
-                                   Increment="1"
-                                   FormatString="0" />
+                    <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding IsCustomQuality}">
+                        <controls:SettingHeading Text="CRF"
+                                                 Tip="Lower means better quality and larger files. 23 is balanced; 18 looks like the source." />
+                        <NumericUpDown Width="140"
+                                       HorizontalAlignment="Left"
+                                       Value="{Binding CustomCrf}"
+                                       Minimum="{x:Static services:CompressionSettings.MinCustomCrf}"
+                                       Maximum="{x:Static services:CompressionSettings.MaxCustomCrf}"
+                                       Increment="1"
+                                       FormatString="0" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
 
-            <!-- Resolution and framerate are limits, which "Up to" says. It's
-                 blanked rather than hidden for Original, so the list doesn't
-                 move sideways. -->
-            <StackPanel Spacing="4">
-                <controls:SettingHeading Text="Resolution"
-                                         Tip="Larger videos are scaled down to this. Smaller ones keep their size." />
-                <DockPanel>
-                    <TextBlock Classes="fieldPrefix"
-                               Classes.blank="{Binding !IsResolutionLimited}"
-                               Text="Up to" />
+                <!-- Resolution and framerate are limits, which the closed list
+                     says ("Up to 1080p"). -->
+                <StackPanel Spacing="4">
+                    <controls:SettingHeading Text="Resolution"
+                                             Tip="Larger videos are scaled down to this. Smaller ones keep their size." />
                     <ComboBox Classes="described"
                               HorizontalAlignment="Stretch"
                               ItemsSource="{Binding ResolutionOptions}"
                               SelectedItem="{Binding SelectedResolution}"
                               ToolTip.Tip="{Binding SelectedResolution.Description}" />
-                </DockPanel>
-            </StackPanel>
+                </StackPanel>
 
-            <StackPanel Spacing="4">
-                <controls:SettingHeading Text="Framerate"
-                                         Tip="Faster videos are lowered to this. Slower ones keep their own." />
-                <DockPanel>
-                    <TextBlock Classes="fieldPrefix"
-                               Classes.blank="{Binding !IsFramerateLimited}"
-                               Text="Up to" />
+                <StackPanel Spacing="4">
+                    <controls:SettingHeading Text="Framerate"
+                                             Tip="Faster videos are lowered to this. Slower ones keep their own." />
                     <ComboBox Classes="described"
                               HorizontalAlignment="Stretch"
                               ItemsSource="{Binding FramerateOptions}"
                               SelectedItem="{Binding SelectedFramerate}"
                               ToolTip.Tip="{Binding SelectedFramerate.Description}" />
-                </DockPanel>
-            </StackPanel>
+                </StackPanel>
 
-            <Expander Header="Advanced" HorizontalAlignment="Stretch">
+                <Expander Header="Advanced" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="4">
+                        <controls:SettingHeading Text="Encoder preset"
+                                                 Tip="Slower presets make smaller files but take longer." />
+                        <ComboBox Classes="described"
+                                  HorizontalAlignment="Stretch"
+                                  ItemsSource="{Binding PresetOptions}"
+                                  SelectedItem="{Binding SelectedPreset}"
+                                  ToolTip.Tip="{Binding SelectedPreset.Description}" />
+                    </StackPanel>
+                </Expander>
+
+                <!-- Output: where compressed videos go, and what happens to the
+                     originals. -->
+                <Border Classes="sectionHeader">
+                    <TextBlock Classes="sectionTitle" Text="Output" />
+                </Border>
+
                 <StackPanel Spacing="4">
-                    <controls:SettingHeading Text="Encoder preset"
-                                             Tip="Slower presets make smaller files but take longer." />
-                    <ComboBox Classes="described"
-                              HorizontalAlignment="Stretch"
-                              ItemsSource="{Binding PresetOptions}"
-                              SelectedItem="{Binding SelectedPreset}"
-                              ToolTip.Tip="{Binding SelectedPreset.Description}" />
+                    <controls:SettingHeading Text="Save to" />
+                    <SelectableTextBlock Text="{Binding OutputFolder}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}" Margin="0,4,0,0">
+                        <Button Content="Change…"
+                                ToolTip.Tip="Choose another folder"
+                                Command="{Binding ChangeOutputFolderCommand}" />
+                        <Button Content="Open"
+                                ToolTip.Tip="Open this folder"
+                                Command="{Binding OpenOutputFolderCommand}" />
+                        <Button Content="Use default"
+                                ToolTip.Tip="Save to the Dynamic Video Compressor folder in your Videos folder"
+                                Command="{Binding ResetOutputFolderCommand}" />
+                    </StackPanel>
+                    <TextBlock Classes="danger"
+                               Text="{Binding OutputFolderMessage}"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding OutputFolderMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
-            </Expander>
 
-            <!-- Output: where compressed videos go, and what happens to the
-                 originals. -->
-            <Border Classes="sectionHeader">
-                <TextBlock Classes="sectionTitle" Text="Output" />
-            </Border>
-
-            <StackPanel Spacing="4">
-                <controls:SettingHeading Text="Save to" />
-                <SelectableTextBlock Text="{Binding OutputFolder}" TextWrapping="Wrap" />
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}" Margin="0,4,0,0">
-                    <Button Content="Change…"
-                            ToolTip.Tip="Choose another folder"
-                            Command="{Binding ChangeOutputFolderCommand}" />
-                    <Button Content="Open"
-                            ToolTip.Tip="Open this folder"
-                            Command="{Binding OpenOutputFolderCommand}" />
-                    <Button Content="Use default"
-                            ToolTip.Tip="Save to the Dynamic Video Compressor folder in your Videos folder"
-                            Command="{Binding ResetOutputFolderCommand}" />
+                <StackPanel Spacing="4">
+                    <controls:SettingHeading Text="Original videos"
+                                             Tip="Kept if compressing fails or doesn't make the video smaller." />
+                    <CheckBox IsChecked="{Binding RecycleOriginals}">
+                        <TextBlock Text="Move to the Recycle Bin once compressed" TextWrapping="Wrap" />
+                    </CheckBox>
                 </StackPanel>
-                <TextBlock Classes="danger"
-                           Text="{Binding OutputFolderMessage}"
-                           TextWrapping="Wrap"
-                           IsVisible="{Binding OutputFolderMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            </StackPanel>
 
-            <StackPanel Spacing="4">
-                <controls:SettingHeading Text="Original videos"
-                                         Tip="Kept if compressing fails or doesn't make the video smaller." />
-                <CheckBox IsChecked="{Binding RecycleOriginals}">
-                    <TextBlock Text="Move to the Recycle Bin once compressed" TextWrapping="Wrap" />
-                </CheckBox>
+                <Button Content="Reset to defaults"
+                        Command="{Binding ResetToDefaultsCommand}" />
             </StackPanel>
-
-            <Button Content="Reset to defaults"
-                    Command="{Binding ResetToDefaultsCommand}" />
-        </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+        <Border x:Name="TopShadow" Classes="scrollShadow top" />
+        <Border x:Name="BottomShadow" Classes="scrollShadow bottom" />
+    </Panel>
 
 </UserControl>
