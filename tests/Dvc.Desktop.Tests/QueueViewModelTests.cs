@@ -1021,4 +1021,66 @@ public class QueueViewModelTests : IDisposable
             Item(queue, clip).Details);
         Assert.True(File.Exists(clip));
     }
+
+    [Fact]
+    public async Task ACompressedVideo_ShowsTheBitrateItsFileSizeLedTo()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+
+        AddAndStart(queue, clip);
+        await queue.WhenIdleAsync();
+
+        // 10 MB over the fake source's 10 seconds, less its audio.
+        Assert.Equal("≈ 7.4 Mbps (1080p)", Item(queue, clip).EncodeSettings);
+    }
+
+    [Fact]
+    public async Task ACompressedVideo_ShowsTheBitrateItFinallyUsedAfterARedo()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+        _compressionService.ResultVideoBitrateBps = 6_100_000;
+
+        AddAndStart(queue, clip);
+        await queue.WhenIdleAsync();
+
+        Assert.Equal("≈ 6.1 Mbps (1080p)", Item(queue, clip).EncodeSettings);
+    }
+
+    [Fact]
+    public async Task AVideoBeingCompressed_ShowsItsEncodeSettings()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+        _settings.Update(_settings.Current with { Method = CompressionMethod.Quality, MaxShortSide = 720 });
+        _compressionService.HoldEncodes = true;
+
+        AddAndStart(queue, clip);
+
+        // Balanced is CRF 23 at 1080p, one lower at 720p.
+        Assert.Equal("CRF 22 (720p)", Item(queue, clip).EncodeSettings);
+        _compressionService.ReleaseEncode();
+        await queue.WhenIdleAsync();
+        Assert.Equal("CRF 22 (720p)", Item(queue, clip).EncodeSettings);
+    }
+
+    [Fact]
+    public async Task ACustomCrf_IsEncodedAsSetAndShown()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+        _settings.Update(_settings.Current with
+        {
+            Method = CompressionMethod.Quality, Quality = CompressionSettings.CustomQuality, CustomCrf = 30, MaxShortSide = 720,
+        });
+
+        AddAndStart(queue, clip);
+        await queue.WhenIdleAsync();
+
+        var mode = Assert.IsType<ConstantQualityEncode>(Assert.Single(_compressionService.EncodedPlans).Mode);
+        Assert.Equal(30, mode.Crf);
+        Assert.Null(mode.MaxRateBps);
+        Assert.Equal("CRF 30 (720p)", Item(queue, clip).EncodeSettings);
+    }
 }

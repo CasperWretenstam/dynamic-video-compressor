@@ -97,4 +97,41 @@ public class DisplayTextTests
     {
         Assert.Equal(expected, DisplayText.TimeRemaining(TimeSpan.FromSeconds(seconds)));
     }
+
+    [Theory]
+    [InlineData(850_000L, "850 kbps")]
+    [InlineData(400L, "1 kbps")]
+    [InlineData(1_000_000L, "1.0 Mbps")]
+    [InlineData(2_449_000L, "2.4 Mbps")]
+    [InlineData(150_000_000L, "150 Mbps")]
+    public void Bitrate_SwitchesToMbpsFrom1Mbps(long bps, string expected)
+    {
+        Assert.Equal(expected, DisplayText.Bitrate(bps));
+    }
+
+    [Theory]
+    [InlineData(1280, 720, "720p")]
+    [InlineData(1080, 1920, "1080p")]
+    [InlineData(3840, 2160, "4K")]
+    [InlineData(960, 540, "540p")]
+    public void Resolution_NamesTheShortSide(int width, int height, string expected)
+    {
+        Assert.Equal(expected, DisplayText.Resolution(width, height));
+    }
+
+    [Fact]
+    public void EncodeSettings_ShowsTheCrfOrTheBitrateWithTheResolution()
+    {
+        var source = new SourceInfo { DurationSeconds = 10, Width = 1920, Height = 1080, Fps = 30, HasAudio = false };
+        var output = new OutputSettings(1280, 720, 30, false, 0, "slow");
+
+        CompressionPlan Plan(EncodeMode mode) => new("clip.mov", source, output, mode, []);
+
+        Assert.Equal("CRF 22 (720p)", DisplayText.EncodeSettings(Plan(new ConstantQualityEncode("Balanced", 22, 5_000_000))));
+        Assert.Equal("CRF 30 (720p)", DisplayText.EncodeSettings(Plan(new ConstantQualityEncode(null, 30, null))));
+        Assert.Equal("≈ 2.4 Mbps (720p)", DisplayText.EncodeSettings(Plan(new TargetSizeEncode(5_000_000, 2_400_000, true))));
+        Assert.Equal(
+            "≈ 2.1 Mbps (720p)",
+            DisplayText.EncodeSettings(Plan(new TargetSizeEncode(5_000_000, 2_400_000, true)), finalVideoBitrateBps: 2_100_000));
+    }
 }

@@ -35,6 +35,11 @@
                                                Text="{Binding SourceDetails}"
                                                TextTrimming="CharacterEllipsis"
                                                IsVisible="{Binding SourceDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <TextBlock Classes="secondary"
+                                               Text="{Binding EncodeSettings}"
+                                               ToolTip.Tip="The quality (CRF) or bitrate this video is encoded at, and its output resolution"
+                                               TextTrimming="CharacterEllipsis"
+                                               IsVisible="{Binding EncodeSettings, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
                                     <!-- While compressing. The bar has no fixed end until
                                          progress can be measured. -->

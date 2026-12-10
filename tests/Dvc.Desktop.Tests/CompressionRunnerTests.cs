@@ -385,4 +385,15 @@ public class CompressionRunnerTests : IDisposable
             await Task.Delay(10);
         }
     }
+
+    [Fact]
+    public async Task CompressAsync_ReportsTheBitrateTheEncodeFinallyUsed()
+    {
+        var source = _sources.File("clip.mov");
+        _compressionService.ResultVideoBitrateBps = 1_234_000;
+
+        var video = await CompressAsync(CreateRunner(), source);
+
+        Assert.Equal(1_234_000, video.VideoBitrateBps);
+    }
 }

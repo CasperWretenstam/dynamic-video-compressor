@@ -69,6 +69,11 @@ internal sealed class FakeCompressionService : IVideoCompressionService
     // cancelled.
     public bool HoldProbes { get; set; }
 
+    // The video bitrate each encode reports it finally used. Null reports
+    // what the real service does without a corrective re-encode: the
+    // planned bitrate for a file size, none for a constant quality.
+    public long? ResultVideoBitrateBps { get; set; }
+
     // Reported, in order, by each encode once it has written its output.
     public List<EncodeProgress> ProgressReports { get; } = [];
 
@@ -131,7 +136,8 @@ internal sealed class FakeCompressionService : IVideoCompressionService
             throw EncodeFailure;
         }
 
-        return new CompressionResult([], EncodedContent.Length);
+        return new CompressionResult(
+            [], EncodedContent.Length, ResultVideoBitrateBps ?? (plan.Mode as TargetSizeEncode)?.VideoBitrateBps);
     }
 }
 

@@ -62,6 +62,15 @@ public partial class QueueItemViewModel(string inputPath) : ObservableObject
     public string? SourceDetails => Source is { } source ? DisplayText.SourceDetails(source.Info, source.SizeBytes) : null;
 
     /// <summary>
+    /// The CRF or bitrate the video is encoded at, with the output's
+    /// resolution, such as "CRF 22 (720p)" or "≈ 2.4 Mbps (720p)". Set once
+    /// the video is planned, and updated to the bitrate it finally used if
+    /// an encode aiming for a file size was redone to fit. Null before then.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? EncodeSettings { get; set; }
+
+    /// <summary>
     /// How the compressed video's size compares with the original's, such as
     /// "45.2 MB → 12.1 MB, 73% smaller". Null until the video is done.
     /// </summary>

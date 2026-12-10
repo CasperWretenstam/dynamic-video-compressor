@@ -18,7 +18,9 @@ public class SettingsViewModelTests : IDisposable
     {
         var viewModel = CreateViewModel(TestSettings.Store(_folder));
 
-        Assert.Equal(["Smaller size", "Balanced", "Higher quality"], viewModel.QualityOptions.Select(option => option.Label));
+        Assert.Equal(
+            ["Smaller size · CRF 26 at 1080p", "Balanced · CRF 23 at 1080p", "Higher quality · CRF 20 at 1080p", "Custom CRF"],
+            viewModel.QualityOptions.Select(option => option.Label));
         Assert.Equal(
             ["Original", "Up to 4K", "Up to 1440p", "Up to 1080p", "Up to 720p", "Up to 480p", "Up to 360p"],
             viewModel.ResolutionOptions.Select(option => option.Label));
@@ -314,5 +316,43 @@ public class SettingsViewModelTests : IDisposable
         await viewModel.OpenOutputFolderCommand.ExecuteAsync(null);
 
         Assert.Equal("The folder couldn't be opened.", viewModel.OutputFolderMessage);
+    }
+
+    [Fact]
+    public void PickingCustom_ShowsTheCrfBoxAndSavesTheCrf()
+    {
+        var store = TestSettings.Store(_folder);
+        var viewModel = CreateViewModel(store);
+        viewModel.IsQualityMethod = true;
+        Assert.False(viewModel.IsCustomQuality);
+        Assert.Equal(23, viewModel.CustomCrf);
+
+        viewModel.SelectedQuality = viewModel.QualityOptions.Single(option => option.Value == CompressionSettings.CustomQuality);
+        viewModel.CustomCrf = 30;
+
+        Assert.True(viewModel.IsCustomQuality);
+        Assert.Equal(CompressionSettings.CustomQuality, store.Current.Quality);
+        Assert.Equal(30, store.Current.CustomCrf);
+        Assert.Equal(30, store.Current.CreateRequest("clip.mov").Crf);
+
+        var reopened = CreateViewModel(TestSettings.Store(_folder));
+        Assert.True(reopened.IsCustomQuality);
+        Assert.Equal(30, reopened.CustomCrf);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(-1.0)]
+    [InlineData(52.0)]
+    [InlineData(22.5)]
+    public void AnEmptyOrInvalidCrf_KeepsTheLastValidOne(double? crf)
+    {
+        var store = TestSettings.Store(_folder);
+        var viewModel = CreateViewModel(store);
+        viewModel.CustomCrf = 18;
+
+        viewModel.CustomCrf = (decimal?)crf;
+
+        Assert.Equal(18, store.Current.CustomCrf);
     }
 }

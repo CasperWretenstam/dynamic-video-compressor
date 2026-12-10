@@ -189,7 +189,7 @@ A copy run from source doesn't update itself.
 
 Click **Add videos** and pick one or more videos (`.mp4`, `.mov`, `.mkv`, `.avi`, `.webm`, `.flv`, `.wmv` or `.m4v`), click **Add folder** to add every video in a folder and its subfolders, or drag videos and folders onto the window. They join the queue, and nothing is compressed until you click **Start**, so you can check the settings first. The videos are then compressed one at a time, in the order added. Videos added while the queue is running join in; once it has finished, newly added videos wait for **Start** again.
 
-Each video in the list shows its resolution, duration, framerate and size a moment after it's added. A file that turns out not to be a readable video is marked failed straight away, with why. The video being compressed has a progress bar with the percentage done. After the first few seconds, an estimate of the time left appears beside the bar. A finished video shows where the file went and how much smaller it came out (e.g. "45.2 MB → 12.1 MB, 73% smaller"); a video that came out larger than the original says so. The status bar shows how far through the queue you are (e.g. "3 of 8 done"), and the app's version at its right end. Mention the version when reporting a problem.
+Each video in the list shows its resolution, duration, framerate and size a moment after it's added. A file that turns out not to be a readable video is marked failed straight away, with why. The video being compressed has a progress bar with the percentage done. After the first few seconds, an estimate of the time left appears beside the bar. Once a video's turn comes, its card shows what it's encoded at: the CRF and output resolution with the Quality method ("CRF 22 (720p)"), or the video bitrate its file size works out to with File size ("≈ 2.4 Mbps (720p)"), updated to the bitrate it finally used if it had to be redone to fit. A finished video shows where the file went and how much smaller it came out (e.g. "45.2 MB → 12.1 MB, 73% smaller"); a video that came out larger than the original says so. The status bar shows how far through the queue you are (e.g. "3 of 8 done"), and the app's version at its right end. Mention the version when reporting a problem.
 
 - **Pause** lets the current video finish, then stops the queue. Until then, **Resume** takes the pause back. Once it has stopped, **Start** carries on with the next video.
 - **Stop now** stops the current video straight away and stops the queue. That video stays first in line and starts again from the beginning when you click **Start**.
@@ -233,12 +233,14 @@ Switching method keeps the other one's setting, so switching back brings it back
 |---|---|---|
 | Method | File size or Quality | File size |
 | File size (File size method) | A size in MB to land just under | 10 MB |
-| Quality (Quality method) | Smaller size, Balanced or Higher quality, each described in the panel | Balanced |
+| Quality (Quality method) | Smaller size, Balanced or Higher quality, each described in the panel, or Custom CRF | Balanced (CRF 23 when Custom is picked) |
 | Resolution | Original, or up to 4K, 1440p, 1080p, 720p, 480p or 360p (the short side, so portrait videos work the same way) | Up to 1080p |
 | Framerate | Original, or up to 60, 30 or 24fps | Up to 30fps |
 | Encoder preset (under **Advanced**) | libx264's presets, from `ultrafast` to `placebo`, the one picked described behind its **i**. Slower presets give smaller files at the same quality | `slow` |
 | Save to (under **Output**) | Any folder (see "Where output goes") | `Videos\Dynamic Video Compressor` |
 | Original videos (under **Output**) | Kept, or moved to the Recycle Bin once compressed | Kept |
+
+**Quality tiers and CRF.** Each tier is a CRF (constant rate factor, the quality level x264 holds) for 1080p video, shown in the list ("Balanced · CRF 23 at 1080p"). It's adjusted to each video's output resolution, since the same CRF looks cleaner on more pixels: one lower at 720p and below, one higher at 1440p, two higher at 4K. **Custom CRF** sets the CRF yourself, from 0 to 51: lower is better quality and larger files, and about 6 lower roughly doubles the size. It's used exactly as set, with no resolution adjustment and none of the limit on the bitrate that the tiers keep for unusually complex footage.
 
 Resolution, framerate and the encoder preset apply to both methods. With File size, a lower resolution usually looks better than a high one squeezed into the same size.
 
