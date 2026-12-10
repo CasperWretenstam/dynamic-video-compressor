@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:Dvc.Desktop.Controls">
 
     <!-- Shared looks for the app's views, by class name, so a view says what
          an element is and this file decides how it looks. -->
@@ -157,23 +158,89 @@
         <Setter Property="CornerRadius" Value="{StaticResource SegmentLastCornerRadius}" />
     </Style>
 
-    <!-- The small round "i" beside a setting that shows its explanation
-         (InfoTip). -->
-    <Style Selector="Button.infoTip">
-        <Setter Property="Width" Value="{StaticResource InfoTipSize}" />
-        <Setter Property="Height" Value="{StaticResource InfoTipSize}" />
-        <Setter Property="MinWidth" Value="0" />
-        <Setter Property="MinHeight" Value="0" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="CornerRadius" Value="{StaticResource InfoTipCornerRadius}" />
-        <Setter Property="FontSize" Value="{StaticResource InfoTipFontSize}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-
-    <!-- A setting's name with its InfoTip beside it. -->
-    <Style Selector="StackPanel.heading">
+    <!-- A setting's name with an "i" beside it (SettingHeading), sized to
+         its contents so only the two and the gap between them show the
+         explanation. -->
+    <Style Selector="controls|SettingHeading">
         <Setter Property="Orientation" Value="Horizontal" />
         <Setter Property="Spacing" Value="{StaticResource HeadingSpacing}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="controls|SettingHeading > TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="controls|SettingHeading.panelTitle > TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource PanelTitleFontSize}" />
+    </Style>
+
+    <!-- The small round "i" in a setting's heading, drawn like a button's
+         face, lighter while the pointer is over its heading and outlined
+         while the heading has keyboard focus. -->
+    <Style Selector="Border.infoMarker">
+        <Setter Property="Width" Value="{StaticResource InfoMarkerSize}" />
+        <Setter Property="Height" Value="{StaticResource InfoMarkerSize}" />
+        <Setter Property="CornerRadius" Value="{StaticResource InfoMarkerCornerRadius}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.infoMarker > TextBlock">
+        <Setter Property="FontSize" Value="{StaticResource InfoMarkerFontSize}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource ButtonForeground}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="controls|SettingHeading:pointerover > Border.infoMarker">
+        <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}" />
+    </Style>
+    <Style Selector="controls|SettingHeading:focus-visible > Border.infoMarker">
+        <Setter Property="BorderBrush" Value="{DynamicResource SystemControlFocusVisualPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+    </Style>
+
+    <!-- The settings panel's title row, the same height as the toolbar
+         beside it. -->
+    <Style Selector="Border.panelHeader">
+        <Setter Property="Padding" Value="{StaticResource BarPadding}" />
+    </Style>
+
+    <!-- A button showing only an icon, such as the settings panel's hide
+         button. -->
+    <Style Selector="Button.icon">
+        <Setter Property="Padding" Value="{StaticResource IconButtonPadding}" />
+    </Style>
+
+    <!-- An icon followed by text, inside a button. -->
+    <Style Selector="StackPanel.iconLabel">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="{StaticResource HeadingSpacing}" />
+    </Style>
+    <Style Selector="StackPanel.iconLabel > PathIcon, Button.icon > PathIcon">
+        <Setter Property="Width" Value="{StaticResource IconSize}" />
+        <Setter Property="Height" Value="{StaticResource IconSize}" />
+    </Style>
+
+    <!-- A word before a list, such as "Up to" before a limit. Blank keeps
+         its space while hiding it, so the list beside it doesn't move. -->
+    <Style Selector="TextBlock.fieldPrefix">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="{StaticResource FieldPrefixMargin}" />
+    </Style>
+    <Style Selector="TextBlock.fieldPrefix.blank">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+
+    <!-- A group of settings' heading, such as Compression or Output, with a
+         line across the panel above it. -->
+    <Style Selector="Border.sectionHeader">
+        <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Setter Property="Margin" Value="{StaticResource SectionHeaderMargin}" />
+        <Setter Property="Padding" Value="{StaticResource SectionHeaderPadding}" />
     </Style>
 
     <!-- A heading over a group of settings, such as Compression or Output. -->

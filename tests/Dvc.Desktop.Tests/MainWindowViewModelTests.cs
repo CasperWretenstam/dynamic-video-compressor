@@ -102,6 +102,19 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TheSettingsPanel_StartsOpen_AndCanBeHiddenAndShown()
+    {
+        var viewModel = CreateViewModel();
+        Assert.True(viewModel.IsSettingsOpen);
+
+        viewModel.HideSettingsCommand.Execute(null);
+        Assert.False(viewModel.IsSettingsOpen);
+
+        viewModel.ShowSettingsCommand.Execute(null);
+        Assert.True(viewModel.IsSettingsOpen);
+    }
+
+    [Fact]
     public void InstallUpdateAndRestart_HandsOverToTheUpdater()
     {
         var viewModel = CreateViewModel();

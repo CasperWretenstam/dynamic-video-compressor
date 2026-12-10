@@ -22,14 +22,48 @@ public class SettingsViewModelTests : IDisposable
             ["Smaller size · CRF 26 at 1080p", "Balanced · CRF 23 at 1080p", "Higher quality · CRF 20 at 1080p", "Custom CRF"],
             viewModel.QualityOptions.Select(option => option.Label));
         Assert.Equal(
-            ["Original", "Up to 4K", "Up to 1440p", "Up to 1080p", "Up to 720p", "Up to 480p", "Up to 360p"],
+            ["Original", "4K", "1440p", "1080p", "720p", "480p", "360p"],
             viewModel.ResolutionOptions.Select(option => option.Label));
         Assert.Equal(
-            ["Original", "Up to 60 fps", "Up to 30 fps", "Up to 24 fps"],
+            ["Original", "60 fps", "30 fps", "24 fps"],
             viewModel.FramerateOptions.Select(option => option.Label));
         Assert.Equal("ultrafast", viewModel.PresetOptions[0].Label);
-        Assert.All(viewModel.QualityOptions, option => Assert.NotEmpty(option.Description));
-        Assert.All(viewModel.PresetOptions, option => Assert.NotEmpty(option.Description));
+    }
+
+    [Fact]
+    public void DescribesEachTierPresetAndOriginal_ButNotThePlainCaps()
+    {
+        var viewModel = CreateViewModel(TestSettings.Store(_folder));
+
+        Assert.All(viewModel.QualityOptions, option => Assert.False(string.IsNullOrEmpty(option.Description)));
+        Assert.All(viewModel.PresetOptions, option => Assert.False(string.IsNullOrEmpty(option.Description)));
+        Assert.Equal("Looks like the source at normal viewing. Recommended.",
+            viewModel.QualityOptions.Single(option => option.Value == "Balanced").Description);
+        Assert.Equal("Slower, smaller files. Recommended.",
+            viewModel.PresetOptions.Single(option => option.Value == "slow").Description);
+        Assert.Equal("Keeps each video's own resolution.", viewModel.ResolutionOptions[0].Description);
+        Assert.Equal("Keeps each video's own framerate.", viewModel.FramerateOptions[0].Description);
+        Assert.All(viewModel.ResolutionOptions.Skip(1), option => Assert.Null(option.Description));
+        Assert.All(viewModel.FramerateOptions.Skip(1), option => Assert.Null(option.Description));
+    }
+
+    [Fact]
+    public void ACap_IsMarkedAsALimit_AndOriginalIsNot()
+    {
+        var viewModel = CreateViewModel(TestSettings.Store(_folder));
+
+        Assert.True(viewModel.IsResolutionLimited);
+        Assert.True(viewModel.IsFramerateLimited);
+
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        viewModel.SelectedResolution = viewModel.ResolutionOptions[0];
+        viewModel.SelectedFramerate = viewModel.FramerateOptions[0];
+
+        Assert.False(viewModel.IsResolutionLimited);
+        Assert.False(viewModel.IsFramerateLimited);
+        Assert.Contains(nameof(SettingsViewModel.IsResolutionLimited), changed);
+        Assert.Contains(nameof(SettingsViewModel.IsFramerateLimited), changed);
     }
 
     [Fact]

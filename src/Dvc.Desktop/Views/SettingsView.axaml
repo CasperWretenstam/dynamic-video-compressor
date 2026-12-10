@@ -6,38 +6,42 @@
              x:Class="Dvc.Desktop.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
 
+    <UserControl.Styles>
+        <!-- Each choice in a list shows what it does as its tooltip, so it
+             can be read before picking it. -->
+        <Style Selector="ComboBox.described ComboBoxItem" x:DataType="vm:ISettingOption">
+            <Setter Property="ToolTip.Tip" Value="{Binding Description}" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- The panel's title and its hide button are in the main window, above
+         this. -->
     <ScrollViewer>
         <StackPanel Margin="{StaticResource PagePadding}" Spacing="16">
-            <StackPanel Classes="heading">
-                <TextBlock Classes="title" Text="Settings" />
-                <controls:InfoTip Text="Changes apply to every video that hasn't started compressing yet, including ones already waiting. The video being compressed keeps the settings it started with." />
-            </StackPanel>
-
             <!-- Compression: the method, the setting it uses, then what
                  applies to both. -->
-            <StackPanel Classes="heading">
+            <Border Classes="sectionHeader">
                 <TextBlock Classes="sectionTitle" Text="Compression" />
-                <controls:InfoTip Text="File size aims for a size and lands just under it, for fitting an upload limit. Quality holds a quality level and lets the size follow the video. Switching keeps the other method's setting." />
-            </StackPanel>
+            </Border>
 
             <!-- The method switch: one of the two is always picked. -->
             <Grid ColumnDefinitions="*,*">
                 <RadioButton Classes="segment first"
                              GroupName="CompressionMethod"
                              Content="File size"
+                             ToolTip.Tip="Each video comes out just under the size you set. Good for upload limits."
                              IsChecked="{Binding IsFileSizeMethod}" />
                 <RadioButton Grid.Column="1"
                              Classes="segment last"
                              GroupName="CompressionMethod"
                              Content="Quality"
+                             ToolTip.Tip="Keeps the quality you pick. The size depends on the video."
                              IsChecked="{Binding IsQualityMethod}" />
             </Grid>
 
             <StackPanel Spacing="4" IsVisible="{Binding IsFileSizeMethod}">
-                <StackPanel Classes="heading">
-                    <TextBlock Classes="title" Text="File size" />
-                    <controls:InfoTip Text="Encodes in two passes to land just under this size. The quality then depends on how long and how complex the video is: a lower resolution often looks better than a high one squeezed into the same size. A size too small for a video's length makes that video fail, saying so." />
-                </StackPanel>
+                <controls:SettingHeading Text="File size"
+                                         Tip="Each video comes out just under this size." />
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}">
                     <NumericUpDown Width="140"
                                    Value="{Binding TargetSizeMb}"
@@ -50,22 +54,16 @@
             </StackPanel>
 
             <StackPanel Spacing="4" IsVisible="{Binding IsQualityMethod}">
-                <StackPanel Classes="heading">
-                    <TextBlock Classes="title" Text="Quality" />
-                    <controls:InfoTip Text="Each tier is a CRF (constant rate factor) for 1080p video, adjusted to the output's resolution, since the same CRF looks cleaner on more pixels: one lower at 720p, one higher at 1440p, two higher at 4K. Each video shows the CRF it gets." />
-                </StackPanel>
-                <ComboBox HorizontalAlignment="Stretch"
+                <controls:SettingHeading Text="Quality" />
+                <ComboBox Classes="described"
+                          HorizontalAlignment="Stretch"
                           ItemsSource="{Binding QualityOptions}"
-                          SelectedItem="{Binding SelectedQuality}" />
-                <TextBlock Classes="secondary"
-                           Text="{Binding SelectedQuality.Description}"
-                           TextWrapping="Wrap" />
+                          SelectedItem="{Binding SelectedQuality}"
+                          ToolTip.Tip="{Binding SelectedQuality.Description}" />
 
                 <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding IsCustomQuality}">
-                    <StackPanel Classes="heading">
-                        <TextBlock Classes="title" Text="CRF" />
-                        <controls:InfoTip Text="The quality the encoder holds. Lower is better quality and larger files: about 6 lower roughly doubles the size, about 6 higher halves it. Around 18 is hard to tell from the source, 23 is a good balance, and 28 looks visibly softer. Used exactly as set, with no adjustment for resolution and no limit on the bitrate." />
-                    </StackPanel>
+                    <controls:SettingHeading Text="CRF"
+                                             Tip="Lower means better quality and larger files. 23 is balanced; 18 looks like the source." />
                     <NumericUpDown Width="140"
                                    HorizontalAlignment="Left"
                                    Value="{Binding CustomCrf}"
@@ -76,44 +74,59 @@
                 </StackPanel>
             </StackPanel>
 
+            <!-- Resolution and framerate are limits, which "Up to" says. It's
+                 blanked rather than hidden for Original, so the list doesn't
+                 move sideways. -->
             <StackPanel Spacing="4">
-                <StackPanel Classes="heading">
-                    <TextBlock Classes="title" Text="Resolution" />
-                    <controls:InfoTip Text="A limit, never a target: a smaller video keeps its own resolution, so nothing is upscaled. It sets the short side, so portrait videos work the same way. Original keeps the source's, however large." />
-                </StackPanel>
-                <ComboBox HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding ResolutionOptions}"
-                          SelectedItem="{Binding SelectedResolution}" />
+                <controls:SettingHeading Text="Resolution"
+                                         Tip="Larger videos are scaled down to this. Smaller ones keep their size." />
+                <DockPanel>
+                    <TextBlock Classes="fieldPrefix"
+                               Classes.blank="{Binding !IsResolutionLimited}"
+                               Text="Up to" />
+                    <ComboBox Classes="described"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding ResolutionOptions}"
+                              SelectedItem="{Binding SelectedResolution}"
+                              ToolTip.Tip="{Binding SelectedResolution.Description}" />
+                </DockPanel>
             </StackPanel>
 
             <StackPanel Spacing="4">
-                <StackPanel Classes="heading">
-                    <TextBlock Classes="title" Text="Framerate" />
-                    <controls:InfoTip Text="A limit, never a target: a slower video keeps its own framerate, so no frames are added. Original keeps the source's, however high." />
-                </StackPanel>
-                <ComboBox HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding FramerateOptions}"
-                          SelectedItem="{Binding SelectedFramerate}" />
+                <controls:SettingHeading Text="Framerate"
+                                         Tip="Faster videos are lowered to this. Slower ones keep their own." />
+                <DockPanel>
+                    <TextBlock Classes="fieldPrefix"
+                               Classes.blank="{Binding !IsFramerateLimited}"
+                               Text="Up to" />
+                    <ComboBox Classes="described"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding FramerateOptions}"
+                              SelectedItem="{Binding SelectedFramerate}"
+                              ToolTip.Tip="{Binding SelectedFramerate.Description}" />
+                </DockPanel>
             </StackPanel>
 
             <Expander Header="Advanced" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="4">
-                    <StackPanel Classes="heading">
-                        <TextBlock Classes="title" Text="Encoder preset" />
-                        <controls:InfoTip Text="{Binding SelectedPreset.Description, StringFormat='How hard the encoder works. Slower presets give smaller files at the same quality, or better quality at the same size. This one: {0}'}" />
-                    </StackPanel>
-                    <ComboBox HorizontalAlignment="Stretch"
+                    <controls:SettingHeading Text="Encoder preset"
+                                             Tip="Slower presets make smaller files but take longer." />
+                    <ComboBox Classes="described"
+                              HorizontalAlignment="Stretch"
                               ItemsSource="{Binding PresetOptions}"
-                              SelectedItem="{Binding SelectedPreset}" />
+                              SelectedItem="{Binding SelectedPreset}"
+                              ToolTip.Tip="{Binding SelectedPreset.Description}" />
                 </StackPanel>
             </Expander>
 
             <!-- Output: where compressed videos go, and what happens to the
                  originals. -->
-            <TextBlock Classes="sectionTitle" Text="Output" />
+            <Border Classes="sectionHeader">
+                <TextBlock Classes="sectionTitle" Text="Output" />
+            </Border>
 
             <StackPanel Spacing="4">
-                <TextBlock Classes="title" Text="Save to" />
+                <controls:SettingHeading Text="Save to" />
                 <SelectableTextBlock Text="{Binding OutputFolder}" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}" Margin="0,4,0,0">
                     <Button Content="Change…"
@@ -133,10 +146,8 @@
             </StackPanel>
 
             <StackPanel Spacing="4">
-                <StackPanel Classes="heading">
-                    <TextBlock Classes="title" Text="Original videos" />
-                    <controls:InfoTip Text="An original is kept if its compression fails or is stopped, if the compressed video isn't smaller, or if its drive has no Recycle Bin, such as a network drive or USB stick. A recycled original can be restored from the Recycle Bin." />
-                </StackPanel>
+                <controls:SettingHeading Text="Original videos"
+                                         Tip="Kept if compressing fails or doesn't make the video smaller." />
                 <CheckBox IsChecked="{Binding RecycleOriginals}">
                     <TextBlock Text="Move to the Recycle Bin once compressed" TextWrapping="Wrap" />
                 </CheckBox>
