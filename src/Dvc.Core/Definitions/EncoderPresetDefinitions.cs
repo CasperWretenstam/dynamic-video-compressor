@@ -31,4 +31,16 @@ public static class EncoderPresetDefinitions
         ["veryslow"] = "Roughly 4x medium's encode time or more, for small further gains.",
         ["placebo"] = "Many times slower than veryslow for almost no gain. Rarely worth it.",
     };
+
+    /// <summary>
+    /// The lowest CRF (constant rate factor) libx264 accepts for 8-bit
+    /// output: 0, which is lossless.
+    /// </summary>
+    public const int MinCrf = 0;
+
+    /// <summary>The highest CRF libx264 accepts for 8-bit output, the lowest quality.</summary>
+    public const int MaxCrf = 51;
+
+    /// <summary>Whether <c>crf</c> is a CRF libx264 accepts (<c>MinCrf</c> to <c>MaxCrf</c>).</summary>
+    public static bool IsValidCrf(int crf) => crf is >= MinCrf and <= MaxCrf;
 }

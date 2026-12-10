@@ -3,8 +3,8 @@ namespace Dvc.Core.Compression;
 /// <summary>
 /// What to compress and how, with every setting already resolved: the engine
 /// reads no configuration of its own. Exactly one of a target size
-/// (<c>TargetSizeBytes</c>) and a quality tier (<c>QualityPreference</c>)
-/// is set.
+/// (<c>TargetSizeBytes</c>), a quality tier (<c>QualityPreference</c>) and a
+/// CRF (<c>Crf</c>) is set.
 /// </summary>
 public sealed record CompressionRequest
 {
@@ -13,17 +13,28 @@ public sealed record CompressionRequest
 
     /// <summary>
     /// The file size to stay under, in bytes, encoded at a bitrate derived
-    /// from it. Null when a quality tier (<c>QualityPreference</c>) is set
-    /// instead.
+    /// from it. Null when a quality tier (<c>QualityPreference</c>) or a CRF
+    /// (<c>Crf</c>) is set instead.
     /// </summary>
     public long? TargetSizeBytes { get; init; }
 
     /// <summary>
     /// The quality tier to encode at, one of the accepted tiers
-    /// (<c>QualityPreferenceDefinitions.Tiers</c>). Null when a target size
-    /// (<c>TargetSizeBytes</c>) is set instead.
+    /// (<c>QualityPreferenceDefinitions.Tiers</c>). Its CRF is adjusted to
+    /// the output resolution, and the bitrate gets a ceiling for unusually
+    /// complex footage. Null when a target size (<c>TargetSizeBytes</c>) or
+    /// a CRF (<c>Crf</c>) is set instead.
     /// </summary>
     public string? QualityPreference { get; init; }
+
+    /// <summary>
+    /// The libx264 CRF (constant rate factor) to encode at, from
+    /// <c>EncoderPresetDefinitions.MinCrf</c> to <c>EncoderPresetDefinitions.MaxCrf</c>.
+    /// Used exactly as given: no adjustment to the output resolution and no
+    /// bitrate ceiling. Null when a target size (<c>TargetSizeBytes</c>) or
+    /// a quality tier (<c>QualityPreference</c>) is set instead.
+    /// </summary>
+    public int? Crf { get; init; }
 
     /// <summary>
     /// The output's short side in pixels, used as given, including

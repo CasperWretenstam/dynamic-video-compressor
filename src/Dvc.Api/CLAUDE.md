@@ -1,6 +1,6 @@
 # Dvc.Api
 
-The web API. See the root `CLAUDE.md` for the repo as a whole (commands, git workflow, shared conventions, the FFmpeg dependency) and `src/Dvc.Core/CLAUDE.md` for the compression engine this project runs: the parameter philosophy, `TargetSizeBytes` vs `QualityPreference`, the encode modes and the math. Paths below are relative to `src/Dvc.Api/`.
+The web API. See the root `CLAUDE.md` for the repo as a whole (commands, git workflow, shared conventions, the FFmpeg dependency) and `src/Dvc.Core/CLAUDE.md` for the compression engine this project runs: the parameter philosophy, target size vs quality tier vs CRF, the encode modes and the math. Paths below are relative to `src/Dvc.Api/`.
 
 ## What this is
 

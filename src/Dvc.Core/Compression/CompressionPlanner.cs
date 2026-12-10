@@ -38,21 +38,39 @@ public static class CompressionPlanner
     }
 
     /// <summary>
-    /// The full plan: a constant-quality encode for a quality tier, or a
-    /// bitrate for a target size, capped at the source's own bitrate.
+    /// The full plan: a constant-quality encode for a quality tier or a CRF,
+    /// or a bitrate for a target size, capped at the source's own bitrate.
     /// </summary>
     /// <remarks>
-    /// Throws <c>CompressionFailedException</c> for a target size that can't
-    /// be encoded: the source's duration is unknown, or the size leaves no
-    /// room for video.
+    /// Throws <c>CompressionFailedException</c> for a CRF out of libx264's
+    /// range, and for a target size that can't be encoded: the source's
+    /// duration is unknown, or the size leaves no room for video.
     /// </remarks>
     /// <param name="output">The output planned for this request and source (<c>PlanOutput</c>).</param>
     public static CompressionPlan PlanEncode(CompressionRequest request, SourceInfo source, OutputSettings output)
     {
-        if ((request.TargetSizeBytes is null) == (request.QualityPreference is null))
+        var modesSet = (request.TargetSizeBytes is null ? 0 : 1)
+            + (request.QualityPreference is null ? 0 : 1)
+            + (request.Crf is null ? 0 : 1);
+        if (modesSet != 1)
         {
             throw new ArgumentException(
-                "Exactly one of a target size and a quality preference must be set.", nameof(request));
+                "Exactly one of a target size, a quality preference and a CRF must be set.", nameof(request));
+        }
+
+        // A CRF set directly is used as given: no adjustment to the output
+        // resolution, and no bitrate ceiling, since neither is what was set.
+        if (request.Crf is { } crf)
+        {
+            if (!EncoderPresetDefinitions.IsValidCrf(crf))
+            {
+                throw new CompressionFailedException(
+                    $"The CRF must be between {EncoderPresetDefinitions.MinCrf} and {EncoderPresetDefinitions.MaxCrf}, " +
+                    $"not {crf}.");
+            }
+
+            return new CompressionPlan(
+                request.InputPath, source, output, new ConstantQualityEncode(null, crf, null), []);
         }
 
         var effectiveFps = output.Fps ?? FallbackFps;
@@ -60,12 +78,12 @@ public static class CompressionPlanner
         // A quality tier is a constant-quality encode with no size to hit.
         if (request.QualityPreference is { } qualityPreference)
         {
-            var crf = QualityPreferenceDefinitions.ResolveCrf(qualityPreference, output.Width, output.Height);
+            var tierCrf = QualityPreferenceDefinitions.ResolveCrf(qualityPreference, output.Width, output.Height);
             var maxRateBps = VideoEncodingCalculator.CrfMaxRateBps(
                 output.Width, output.Height, effectiveFps, source.VideoBitrateBps);
 
             return new CompressionPlan(
-                request.InputPath, source, output, new ConstantQualityEncode(qualityPreference, crf, maxRateBps), []);
+                request.InputPath, source, output, new ConstantQualityEncode(qualityPreference, tierCrf, maxRateBps), []);
         }
 
         var targetSizeBytes = request.TargetSizeBytes!.Value;

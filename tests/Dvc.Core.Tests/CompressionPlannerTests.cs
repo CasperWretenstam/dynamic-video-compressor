@@ -17,11 +17,15 @@ public class CompressionPlannerTests
         VideoBitrateBps = 8_000_000,
     };
 
-    private static CompressionRequest Request(long? targetSizeBytes = null, string? qualityPreference = null) => new()
+    private static CompressionRequest Request(
+        long? targetSizeBytes = null, string? qualityPreference = null, int? crf = null) => new()
     {
         InputPath = "input.mp4",
         TargetSizeBytes = targetSizeBytes,
-        QualityPreference = targetSizeBytes is null ? qualityPreference ?? QualityPreferenceDefinitions.Balanced : qualityPreference,
+        QualityPreference = targetSizeBytes is null && crf is null
+            ? qualityPreference ?? QualityPreferenceDefinitions.Balanced
+            : qualityPreference,
+        Crf = crf,
         EncoderPreset = "slow",
         TwoPass = true,
     };
@@ -105,13 +109,74 @@ public class CompressionPlannerTests
     }
 
     [Fact]
-    public void PlanEncode_ThrowsUnlessExactlyOneOfTargetSizeAndQualityPreference()
+    public void PlanEncode_ThrowsUnlessExactlyOneOfTargetSizeQualityPreferenceAndCrf()
     {
-        var both = Request(targetSizeBytes: 5_000_000, qualityPreference: QualityPreferenceDefinitions.Balanced);
+        var sizeAndTier = Request(targetSizeBytes: 5_000_000, qualityPreference: QualityPreferenceDefinitions.Balanced);
+        var sizeAndCrf = Request(targetSizeBytes: 5_000_000, crf: 23);
+        var tierAndCrf = Request(qualityPreference: QualityPreferenceDefinitions.Balanced, crf: 23);
+        var all = Request(targetSizeBytes: 5_000_000, qualityPreference: QualityPreferenceDefinitions.Balanced, crf: 23);
         var neither = Request(targetSizeBytes: 5_000_000) with { TargetSizeBytes = null };
 
-        Assert.Throws<ArgumentException>(() => Plan(both, Source));
+        Assert.Throws<ArgumentException>(() => Plan(sizeAndTier, Source));
+        Assert.Throws<ArgumentException>(() => Plan(sizeAndCrf, Source));
+        Assert.Throws<ArgumentException>(() => Plan(tierAndCrf, Source));
+        Assert.Throws<ArgumentException>(() => Plan(all, Source));
         Assert.Throws<ArgumentException>(() => Plan(neither, Source));
+    }
+
+    [Fact]
+    public void PlanEncode_QualityPreferenceIsNotSetDirectly()
+    {
+        var plan = Plan(Request(qualityPreference: QualityPreferenceDefinitions.Balanced), Source);
+
+        Assert.False(Assert.IsType<ConstantQualityEncode>(plan.Mode).IsCrfSetDirectly);
+    }
+
+    [Theory]
+    [InlineData(1920, 1080)]
+    [InlineData(3840, 2160)]
+    [InlineData(1280, 720)]
+    public void PlanEncode_CrfSetDirectlyIsUsedAsGivenWithoutCeiling(int width, int height)
+    {
+        var source = Source with { Width = width, Height = height };
+        var request = Request(crf: 23) with { DefaultMaxShortSide = null };
+
+        var plan = Plan(request, source);
+
+        var mode = Assert.IsType<ConstantQualityEncode>(plan.Mode);
+        Assert.Equal(23, mode.Crf);
+        Assert.Null(mode.MaxRateBps);
+        Assert.Null(mode.QualityPreference);
+        Assert.True(mode.IsCrfSetDirectly);
+        Assert.Empty(plan.Warnings);
+    }
+
+    [Theory]
+    [InlineData(EncoderPresetDefinitions.MinCrf)]
+    [InlineData(EncoderPresetDefinitions.MaxCrf)]
+    public void PlanEncode_CrfAtEitherEndOfTheRangeIsAccepted(int crf)
+    {
+        var plan = Plan(Request(crf: crf), Source);
+
+        Assert.Equal(crf, Assert.IsType<ConstantQualityEncode>(plan.Mode).Crf);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(52)]
+    public void PlanEncode_CrfOutOfRangeFails(int crf)
+    {
+        var ex = Assert.Throws<CompressionFailedException>(() => Plan(Request(crf: crf), Source));
+
+        Assert.Contains("between 0 and 51", ex.Message);
+    }
+
+    [Fact]
+    public void PlanEncode_CrfWithUnknownDurationSucceeds()
+    {
+        var plan = Plan(Request(crf: 30), Source with { DurationSeconds = 0 });
+
+        Assert.IsType<ConstantQualityEncode>(plan.Mode);
     }
 
     [Fact]

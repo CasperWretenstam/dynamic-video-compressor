@@ -9,6 +9,10 @@ public static class VideoEncodingCalculator
 {
     private const double BufferCoefficient = 0.9;
 
+    // Shave slightly more than the measured overshoot when re-encoding to
+    // fit a file size, so a near-miss doesn't need yet another attempt.
+    private const double OvershootCorrectionMargin = 1.1;
+
     // Reference point for the bitrate ceiling: 12Mbps at 1080p30, scaled
     // from there by pixel count and framerate.
     private const double ReferencePixels = 1920 * 1080;
@@ -82,6 +86,28 @@ public static class VideoEncodingCalculator
         sourceBitrateBps is > 0 && requestedBitrateBps > sourceBitrateBps
             ? (sourceBitrateBps.Value, true)
             : (requestedBitrateBps, false);
+
+    /// <summary>
+    /// The video bitrate (bps) to re-encode at after an encode aiming for a
+    /// file size came out too large: the previous bitrate, lowered by the
+    /// overshoot spread over the video's length, plus a margin so a near
+    /// miss doesn't need yet another attempt. It only ever goes down, and
+    /// may reach zero or below when the overshoot is larger than the
+    /// bitrate itself.
+    /// </summary>
+    /// <param name="bitrateBps">The video bitrate, in bps, the oversized encode used.</param>
+    /// <param name="actualSizeBytes">The oversized output's size, in bytes.</param>
+    /// <param name="targetSizeBytes">The file size to stay under, in bytes.</param>
+    /// <param name="durationSeconds">Duration of the source video, in seconds.</param>
+    public static long CorrectedBitrateBps(
+        long bitrateBps, long actualSizeBytes, long targetSizeBytes, double durationSeconds)
+    {
+        if (durationSeconds <= 0)
+            throw new ArgumentOutOfRangeException(nameof(durationSeconds), "Duration must be greater than zero.");
+
+        var overshootBps = (long)(Math.Max(0, actualSizeBytes - targetSizeBytes) * 8.0 / durationSeconds);
+        return bitrateBps - (long)(overshootBps * OvershootCorrectionMargin);
+    }
 
     /// <summary>
     /// The VBV maxrate (bps) for a constant-quality (CRF) encode: the
