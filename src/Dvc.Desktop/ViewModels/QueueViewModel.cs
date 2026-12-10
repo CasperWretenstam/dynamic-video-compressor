@@ -72,6 +72,15 @@ public partial class QueueViewModel : ObservableObject
         _settingsStore = settingsStore;
         _logger = logger;
         Items.CollectionChanged += (_, _) => OnQueueChanged();
+
+        // Each waiting video shows what the current settings make of it.
+        _settingsStore.Changed += (_, _) =>
+        {
+            foreach (var item in Items)
+            {
+                PlanWhileWaiting(item);
+            }
+        };
     }
 
     /// <summary>The videos in the queue, in the order they're compressed.</summary>
@@ -345,6 +354,7 @@ public partial class QueueViewModel : ObservableObject
         item.Status = QueueItemStatus.Waiting;
         item.Details = null;
         Items.Move(Items.IndexOf(item), Items.Count - 1);
+        PlanWhileWaiting(item);
 
         // A video that couldn't be read is probed again, in case the file
         // has been fixed or replaced since.
@@ -433,6 +443,7 @@ public partial class QueueViewModel : ObservableObject
         try
         {
             item.Source = await probe;
+            PlanWhileWaiting(item);
         }
         catch (Exception ex) when (item.SourceProbe == probe && item.Status == QueueItemStatus.Waiting)
         {
@@ -483,6 +494,7 @@ public partial class QueueViewModel : ObservableObject
         var settings = _settingsStore.Current;
         item.Status = QueueItemStatus.Compressing;
         item.Details = null;
+        item.PlanProblem = null;
         item.SizeChange = null;
         item.OutputPath = null;
         item.ClearProgress();
@@ -510,10 +522,11 @@ public partial class QueueViewModel : ObservableObject
             item.Source = source;
 
             var plan = CompressionRunner.Plan(source, settings);
-            item.EncodeSettings = DisplayText.EncodeSettings(plan);
+            ShowPlan(item, plan);
 
             var video = await _compressionRunner.CompressAsync(source, plan, settings, progress, cancellation.Token);
             item.EncodeSettings = DisplayText.EncodeSettings(plan, video.VideoBitrateBps);
+            item.Estimate = null;
             item.OutputPath = video.OutputPath;
             item.Status = QueueItemStatus.Done;
             item.SizeChange = DisplayText.SizeChange(source.SizeBytes, video.SizeBytes);
@@ -536,12 +549,18 @@ public partial class QueueViewModel : ObservableObject
             {
                 Items.Remove(item);
             }
+            else
+            {
+                // The settings may have changed since it started.
+                PlanWhileWaiting(item);
+            }
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Compression of {InputPath} failed", item.InputPath);
             item.Status = QueueItemStatus.Failed;
             item.Details = FailureMessage(ex);
+            item.Estimate = null;
         }
         finally
         {
@@ -550,6 +569,36 @@ public partial class QueueViewModel : ObservableObject
             CurrentItem = null;
             OnQueueChanged();
         }
+    }
+
+    // Shows what the current settings make of a waiting, probed video: the
+    // CRF or bitrate and the size estimate, or why it can't be compressed
+    // with them, so a file size that's too small shows before Start rather
+    // than when the video's turn comes.
+    private void PlanWhileWaiting(QueueItemViewModel item)
+    {
+        if (item.Status != QueueItemStatus.Waiting || item.Source is not { } source)
+        {
+            return;
+        }
+
+        try
+        {
+            ShowPlan(item, CompressionRunner.Plan(source, _settingsStore.Current));
+            item.PlanProblem = null;
+        }
+        catch (CompressionFailedException ex)
+        {
+            item.EncodeSettings = null;
+            item.Estimate = null;
+            item.PlanProblem = ex.Message;
+        }
+    }
+
+    private static void ShowPlan(QueueItemViewModel item, CompressionPlan plan)
+    {
+        item.EncodeSettings = DisplayText.EncodeSettings(plan);
+        item.Estimate = SizeEstimate.For(plan) is { } estimate ? DisplayText.Estimate(estimate) : null;
     }
 
     // Adds one file, or says why it was skipped.

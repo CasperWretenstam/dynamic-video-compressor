@@ -1083,4 +1083,97 @@ public class QueueViewModelTests : IDisposable
         Assert.Null(mode.MaxRateBps);
         Assert.Equal("CRF 30 (720p)", Item(queue, clip).EncodeSettings);
     }
+
+    [Fact]
+    public void AWaitingVideo_ShowsItsEncodeSettingsAndEstimateOnceProbed()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+
+        queue.AddVideos([clip]);
+
+        Assert.Equal("≈ 7.4 Mbps (1080p) · Under 10.0 MB", Item(queue, clip).PlanDetails);
+        Assert.Null(Item(queue, clip).PlanProblem);
+        Assert.Empty(_compressionService.EncodedInputs);
+    }
+
+    [Fact]
+    public void AWaitingVideo_IsPlannedAgainWhenTheSettingsChange()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+        queue.AddVideos([clip]);
+
+        _settings.Update(_settings.Current with { Method = CompressionMethod.Quality });
+        Assert.Equal("CRF 23 (1080p) · At most 9.7 MB", Item(queue, clip).PlanDetails);
+
+        _settings.Update(_settings.Current with { Quality = CompressionSettings.CustomQuality, CustomCrf = 28 });
+        Assert.Equal("CRF 28 (1080p)", Item(queue, clip).PlanDetails);
+
+        _settings.Update(_settings.Current with { Method = CompressionMethod.FileSize, TargetSizeMb = 50 });
+        Assert.Equal("≈ 8.0 Mbps (1080p) · About 9.7 MB", Item(queue, clip).PlanDetails);
+    }
+
+    [Fact]
+    public void AFileSizeTooSmall_IsShownBeforeStartAndClearedOnceItFits()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+        queue.AddVideos([clip]);
+
+        _settings.Update(_settings.Current with { TargetSizeMb = 0.1m });
+
+        Assert.Contains("too small", Item(queue, clip).PlanProblem);
+        Assert.Null(Item(queue, clip).PlanDetails);
+        Assert.Equal(QueueItemStatus.Waiting, Item(queue, clip).Status);
+
+        _settings.Update(_settings.Current with { TargetSizeMb = 5 });
+
+        Assert.Null(Item(queue, clip).PlanProblem);
+        Assert.Equal("Under 5.0 MB", Item(queue, clip).Estimate);
+    }
+
+    [Fact]
+    public async Task ADoneVideo_DropsItsEstimateAndIsntPlannedAgain()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+
+        AddAndStart(queue, clip);
+        await queue.WhenIdleAsync();
+        _settings.Update(_settings.Current with { Method = CompressionMethod.Quality });
+
+        Assert.Null(Item(queue, clip).Estimate);
+        Assert.Equal("≈ 7.4 Mbps (1080p)", Item(queue, clip).PlanDetails);
+    }
+
+    [Fact]
+    public async Task AVideoBeingCompressed_KeepsThePlanItStartedWith()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+        _compressionService.HoldEncodes = true;
+
+        AddAndStart(queue, clip);
+        _settings.Update(_settings.Current with { Method = CompressionMethod.Quality });
+
+        Assert.Equal("≈ 7.4 Mbps (1080p) · Under 10.0 MB", Item(queue, clip).PlanDetails);
+        _compressionService.ReleaseEncode();
+        await queue.WhenIdleAsync();
+    }
+
+    [Fact]
+    public async Task AStoppedVideo_IsPlannedWithTheSettingsAsTheyAreNow()
+    {
+        var clip = _sources.File("clip.mov");
+        var queue = CreateQueue();
+        _compressionService.HoldEncodes = true;
+        AddAndStart(queue, clip);
+        _settings.Update(_settings.Current with { Method = CompressionMethod.Quality });
+
+        await queue.StopAsync();
+
+        Assert.Equal(QueueItemStatus.Waiting, Item(queue, clip).Status);
+        Assert.Equal("CRF 23 (1080p) · At most 9.7 MB", Item(queue, clip).PlanDetails);
+    }
 }
