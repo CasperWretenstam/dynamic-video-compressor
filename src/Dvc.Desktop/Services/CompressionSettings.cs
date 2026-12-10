@@ -81,8 +81,9 @@ public sealed record CompressionSettings
     /// <summary>
     /// The libx264 CRF to encode at when the quality (<c>Quality</c>) is
     /// Custom, from <c>EncoderPresetDefinitions.MinCrf</c> to
-    /// <c>EncoderPresetDefinitions.MaxCrf</c>. Used exactly as set, without
-    /// the resolution adjustment and bitrate ceiling a tier gets. Kept while
+    /// <c>EncoderPresetDefinitions.MaxCrf</c>. Used exactly as set: unlike a
+    /// tier's CRF, it isn't shifted to suit the output resolution, and it
+    /// gets no bitrate ceiling. Kept while
     /// a tier is picked.
     /// </summary>
     public int CustomCrf { get; init; } = QualityPreferenceDefinitions.Tiers[QualityPreferenceDefinitions.Default].Crf;

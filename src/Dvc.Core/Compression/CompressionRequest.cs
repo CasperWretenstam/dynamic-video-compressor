@@ -30,8 +30,8 @@ public sealed record CompressionRequest
     /// <summary>
     /// The libx264 CRF (constant rate factor) to encode at, from
     /// <c>EncoderPresetDefinitions.MinCrf</c> to <c>EncoderPresetDefinitions.MaxCrf</c>.
-    /// Used exactly as given: no adjustment to the output resolution and no
-    /// bitrate ceiling. Null when a target size (<c>TargetSizeBytes</c>) or
+    /// Used exactly as given: unlike a tier's CRF, it isn't shifted to suit
+    /// the output resolution, and it gets no bitrate ceiling. Null when a target size (<c>TargetSizeBytes</c>) or
     /// a quality tier (<c>QualityPreference</c>) is set instead.
     /// </summary>
     public int? Crf { get; init; }

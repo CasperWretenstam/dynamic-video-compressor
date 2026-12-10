@@ -45,7 +45,7 @@ One rule instead of clamps: **anything a caller leaves out gets a safe, source-a
 - **Standard** parameters (quality tier, short side, fps) cover the 99% case — "take this file and compress away excess data" — and are safe to leave unset. An unset `CompressionRequest.ShortSide`/`Fps` follows the source, lowered to `DefaultMaxShortSide`/`DefaultMaxFps` if the source exceeds them, never raised. The API fills those caps from `Encoding:DefaultMaxShortSide`/`Encoding:DefaultMaxFps`.
 - **Advanced** parameters (target size, CRF, encoder preset) and any explicitly set standard parameter are honored literally — the engine acts as an enhanced ffmpeg interface there, including upscaling or raising fps if asked. Callers validate only what could never encode (the API's `JobUploadReader`).
 
-A CRF set directly follows it too: no adjustment to the output resolution, as a tier gets, and no bitrate ceiling. The ceiling guards against unusually complex footage, but it isn't something the caller set, and a caller picking a CRF wants exactly that CRF.
+A CRF set directly follows it too: unlike a tier's CRF, it isn't shifted to suit the output resolution (`ResolveCrf`), and it gets no bitrate ceiling. The ceiling guards against unusually complex footage, but it isn't something the caller set, and a caller picking a CRF wants exactly that CRF.
 
 The target-size path follows this too: the requested size always wins, with no quality floor raising the bitrate over it and no output-size ceiling lowering it. A target size without a short side uses the normal source-capped default, even when the size only affords a rough encode at that resolution; picking a smaller resolution is left to the caller.
 
