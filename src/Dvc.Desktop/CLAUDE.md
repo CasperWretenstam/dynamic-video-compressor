@@ -83,7 +83,7 @@ The app's version comes from the release tags. MinVer (a build-time package, `Pr
 - A build N commits after it is `X.Y.(Z+1)-alpha.0.N`, a pre-release that can never be mistaken for a release.
 - Without the tags, as in a shallow clone, it's `0.0.0-alpha.0`. A CI checkout needs the full history (`fetch-depth: 0` in GitHub Actions).
 
-`AppVersion.Current` reads the informational version, leaving out the `+<commit>` the .NET SDK appends, and the status bar shows it as selectable text, so testers can copy it into a bug report. Only `Dvc.Desktop` is versioned this way; the API's tags don't set a version yet.
+`AppVersion.Current` reads the informational version, leaving out the `+<commit>` the .NET SDK appends, and the status bar shows it as selectable text, so users can copy it into a bug report. Only `Dvc.Desktop` is versioned this way; the API's tags don't set a version yet.
 
 ## ffmpeg check
 
@@ -108,13 +108,13 @@ An executable that can't be started counts as missing only when Windows says the
 Problems come back as sentences in `FfmpegCheckResult.Problems` rather than as exceptions, worded for where the exes came from (`FfmpegCheckResult.IsBundled`). The view model shows them in the window with what to do:
 
 - **On PATH:** "ffmpeg wasn't found on PATH." and the like, with install instructions (gyan.dev's essentials build, via `winget install Gyan.FFmpeg.Essentials`).
-- **Bundled:** each problem names the file by its full path ("…fmpegfprobe.exe is missing."), so a tester can say which, and the advice is that the installation looks damaged and to reinstall the app. Installing ffmpeg separately wouldn't help, since the bundled copies would still be used.
+- **Bundled:** each problem names the file by its full path ("…fmpegfprobe.exe is missing."), so a user can say which, and the advice is that the installation looks damaged and to reinstall the app. Installing ffmpeg separately wouldn't help, since the bundled copies would still be used.
 
 Tests build an `FfmpegLocation` over missing names or a temporary folder to simulate missing or broken executables.
 
 ## Bundled ffmpeg build
 
-The installed app ships its own `ffmpeg.exe` and `ffprobe.exe`, so testers don't install ffmpeg themselves. They're a minimal build made from the recipe in `build/ffmpeg/`, rather than a prebuilt one: gyan.dev's full build is 242 MB per exe and contains around a hundred libraries, every one of whose sources the GPL would oblige us to provide. The app uses it when it's in an `ffmpeg` folder next to its exe (see "ffmpeg check"), where `build/desktop/Pack-Desktop.ps1` puts it (see "Installing and updating").
+The installed app ships its own `ffmpeg.exe` and `ffprobe.exe`, so users don't install ffmpeg themselves. They're a minimal build made from the recipe in `build/ffmpeg/`, rather than a prebuilt one: gyan.dev's full build is 242 MB per exe and contains around a hundred libraries, every one of whose sources the GPL would oblige us to provide. The app uses it when it's in an `ffmpeg` folder next to its exe (see "ffmpeg check"), where `build/desktop/Pack-Desktop.ps1` puts it (see "Installing and updating").
 
 **What's in it.** FFmpeg's own decoders, demuxers, filters and encoders, plus x264 (the H.264 encoder), dav1d (an AV1 decoder, since FFmpeg has none of its own) and zlib (MOV files with compressed headers, PNG-based codecs). Network protocols, capture devices, hardware acceleration, ffplay and the docs are left out. FFmpeg is configured with `--enable-gpl` for x264 but not `--enable-version3`, so the build is GPL v2 or later. Everything is linked statically and uses Windows' own threads, so the exes need only DLLs that ship with Windows; the build fails if they'd need any other.
 
@@ -274,7 +274,7 @@ A full package is about 81 MB and `Setup.exe` about 88 MB. A delta between two b
 
 A pull request that changes `build/desktop/`, `dotnet-tools.json` or the workflow runs the pack job only, and keeps its output as an artifact for 7 days.
 
-To release: write `build/desktop/release-notes/X.Y.Z.md` for testers (what's new, in their words) and merge it, then tag `main` with an annotated `desktop/vX.Y.Z` and push the tag. Changing the bundled ffmpeg means publishing a new `ffmpeg/<...>` release first (see "Bundled ffmpeg build") and updating `ffmpeg-release.txt`.
+To release: write `build/desktop/release-notes/X.Y.Z.md` for users (what's new, in their words, explaining only what they need) and merge it, then tag `main` with an annotated `desktop/vX.Y.Z` and push the tag. Changing the bundled ffmpeg means publishing a new `ffmpeg/<...>` release first (see "Bundled ffmpeg build") and updating `ffmpeg-release.txt`.
 
 **Trying an update locally.** `-Version` builds a chosen version (`-p:MinVerVersionOverride`) instead of MinVer's, and `VelopackUpdater` takes releases from the folder or URL in the environment variable `DVC_UPDATE_SOURCE` instead of GitHub, so an update can be tried without publishing anything:
 
