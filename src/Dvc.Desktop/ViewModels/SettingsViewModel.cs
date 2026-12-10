@@ -44,11 +44,18 @@ public partial class SettingsViewModel : ObservableObject
         Apply(store.Current);
     }
 
-    /// <summary>The quality tiers, each with its description.</summary>
+    /// <summary>
+    /// The quality tiers, each labelled with its CRF at 1080p ("Balanced ·
+    /// CRF 23 at 1080p") and described, then Custom, for a CRF the user
+    /// picks (<c>CustomCrf</c>).
+    /// </summary>
     public IReadOnlyList<SettingOption<string>> QualityOptions { get; } =
     [
         .. QualityPreferenceDefinitions.Tiers.Select(tier =>
-            new SettingOption<string>(tier.Key, SplitWords(tier.Key), tier.Value.Description)),
+            new SettingOption<string>(
+                tier.Key, $"{SplitWords(tier.Key)} · CRF {tier.Value.Crf} at 1080p", tier.Value.Description)),
+        new(CompressionSettings.CustomQuality, "Custom CRF",
+            "Encodes at exactly the CRF you set, whatever the resolution."),
     ];
 
     /// <summary>The source's own resolution, then each cap on offer, largest first.</summary>
@@ -74,9 +81,29 @@ public partial class SettingsViewModel : ObservableObject
             new SettingOption<string>(preset.Key, preset.Key, preset.Value)),
     ];
 
-    /// <summary>The quality tier picked, used when the method (<c>Method</c>) is Quality.</summary>
+    /// <summary>
+    /// The quality picked, a tier or Custom, used when the method
+    /// (<c>Method</c>) is Quality.
+    /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomQuality))]
     public partial SettingOption<string>? SelectedQuality { get; set; }
+
+    /// <summary>
+    /// Whether the quality picked (<c>SelectedQuality</c>) is Custom, which
+    /// shows the CRF box (<c>CustomCrf</c>).
+    /// </summary>
+    public bool IsCustomQuality => SelectedQuality?.Value == CompressionSettings.CustomQuality;
+
+    /// <summary>
+    /// The CRF to encode at with the Custom quality. Null while the box is
+    /// empty; the last valid CRF, a whole number from
+    /// <c>EncoderPresetDefinitions.MinCrf</c> to
+    /// <c>EncoderPresetDefinitions.MaxCrf</c>, stays in effect until a new
+    /// one is entered.
+    /// </summary>
+    [ObservableProperty]
+    public partial decimal? CustomCrf { get; set; }
 
     /// <summary>The resolution cap picked, or the choice to keep the source's resolution.</summary>
     [ObservableProperty]
@@ -239,6 +266,8 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnTargetSizeMbChanged(decimal? value) => Save();
 
+    partial void OnCustomCrfChanged(decimal? value) => Save();
+
     partial void OnRecycleOriginalsChanged(bool value) => Save();
 
     // Picks the choices matching the given settings.
@@ -254,6 +283,7 @@ public partial class SettingsViewModel : ObservableObject
             SelectedPreset = Find(PresetOptions, settings.EncoderPreset, defaults.EncoderPreset);
             Method = settings.Method;
             TargetSizeMb = settings.TargetSizeMb;
+            CustomCrf = settings.CustomCrf;
             RecycleOriginals = settings.RecycleOriginals;
         }
         finally
@@ -263,8 +293,8 @@ public partial class SettingsViewModel : ObservableObject
     }
 
     // Saves the choices as they stand. A list with nothing picked, which a
-    // list can briefly report while it's being rebuilt, or a file size
-    // that's empty or out of range keeps that setting as it was.
+    // list can briefly report while it's being rebuilt, or a file size or
+    // CRF that's empty or out of range keeps that setting as it was.
     private void Save()
     {
         if (_applying)
@@ -283,6 +313,10 @@ public partial class SettingsViewModel : ObservableObject
             TargetSizeMb = TargetSizeMb is { } size && CompressionSettings.IsValidTargetSizeMb(size)
                 ? size
                 : current.TargetSizeMb,
+            CustomCrf = CustomCrf is { } crf && crf == decimal.Truncate(crf)
+                && crf >= EncoderPresetDefinitions.MinCrf && crf <= EncoderPresetDefinitions.MaxCrf
+                    ? (int)crf
+                    : current.CustomCrf,
             RecycleOriginals = RecycleOriginals,
         });
         ResetToDefaultsCommand.NotifyCanExecuteChanged();

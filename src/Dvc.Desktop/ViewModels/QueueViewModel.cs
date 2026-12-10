@@ -509,7 +509,11 @@ public partial class QueueViewModel : ObservableObject
             var source = await item.SourceProbe!.WaitAsync(cancellation.Token);
             item.Source = source;
 
-            var video = await _compressionRunner.CompressAsync(source, settings, progress, cancellation.Token);
+            var plan = CompressionRunner.Plan(source, settings);
+            item.EncodeSettings = DisplayText.EncodeSettings(plan);
+
+            var video = await _compressionRunner.CompressAsync(source, plan, settings, progress, cancellation.Token);
+            item.EncodeSettings = DisplayText.EncodeSettings(plan, video.VideoBitrateBps);
             item.OutputPath = video.OutputPath;
             item.Status = QueueItemStatus.Done;
             item.SizeChange = DisplayText.SizeChange(source.SizeBytes, video.SizeBytes);

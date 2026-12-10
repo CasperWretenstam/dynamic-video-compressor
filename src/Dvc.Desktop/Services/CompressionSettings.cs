@@ -39,6 +39,18 @@ public sealed record CompressionSettings
     /// <summary>The framerates the framerate can be capped at, highest first.</summary>
     public static IReadOnlyList<double> FpsCaps { get; } = [60, 30, 24];
 
+    /// <summary>
+    /// The quality (<c>Quality</c>) that encodes at a CRF the user picks
+    /// (<c>CustomCrf</c>) instead of at a quality tier.
+    /// </summary>
+    public const string CustomQuality = "Custom";
+
+    /// <summary>The lowest Custom CRF (<c>CustomCrf</c>) on offer, as the CRF box takes it.</summary>
+    public const decimal MinCustomCrf = EncoderPresetDefinitions.MinCrf;
+
+    /// <summary>The highest Custom CRF (<c>CustomCrf</c>) on offer, as the CRF box takes it.</summary>
+    public const decimal MaxCustomCrf = EncoderPresetDefinitions.MaxCrf;
+
     /// <summary>The smallest file size, in MB, an encode can aim for.</summary>
     public const decimal MinTargetSizeMb = 0.1m;
 
@@ -58,12 +70,22 @@ public sealed record CompressionSettings
     public CompressionMethod Method { get; init; } = CompressionMethod.FileSize;
 
     /// <summary>
-    /// The quality tier to encode at, one of the accepted tiers
-    /// (<c>QualityPreferenceDefinitions.Tiers</c>), when the method
-    /// (<c>Method</c>) is Quality. Kept while aiming for a file size, so
-    /// switching back brings it back.
+    /// The quality to encode at when the method (<c>Method</c>) is Quality:
+    /// one of the accepted tiers (<c>QualityPreferenceDefinitions.Tiers</c>),
+    /// or Custom (<c>CustomQuality</c>) for the CRF the user picked
+    /// (<c>CustomCrf</c>). Kept while aiming for a file size, so switching
+    /// back brings it back.
     /// </summary>
     public string Quality { get; init; } = QualityPreferenceDefinitions.Default;
+
+    /// <summary>
+    /// The libx264 CRF to encode at when the quality (<c>Quality</c>) is
+    /// Custom, from <c>EncoderPresetDefinitions.MinCrf</c> to
+    /// <c>EncoderPresetDefinitions.MaxCrf</c>. Used exactly as set, without
+    /// the resolution adjustment and bitrate ceiling a tier gets. Kept while
+    /// a tier is picked.
+    /// </summary>
+    public int CustomCrf { get; init; } = QualityPreferenceDefinitions.Tiers[QualityPreferenceDefinitions.Default].Crf;
 
     /// <summary>
     /// The largest output short side, in pixels, one of the caps on offer
@@ -120,7 +142,8 @@ public sealed record CompressionSettings
     public CompressionRequest CreateRequest(string inputPath) => new()
     {
         InputPath = inputPath,
-        QualityPreference = Method == CompressionMethod.Quality ? Quality : null,
+        QualityPreference = Method == CompressionMethod.Quality && !IsCustomQuality ? Quality : null,
+        Crf = Method == CompressionMethod.Quality && IsCustomQuality ? CustomCrf : null,
         TargetSizeBytes = Method == CompressionMethod.FileSize ? TargetSizeBytes : null,
         EncoderPreset = EncoderPreset,
         // Two passes land closer to the size; it only affects encodes aiming
@@ -129,6 +152,13 @@ public sealed record CompressionSettings
         DefaultMaxShortSide = MaxShortSide,
         DefaultMaxFps = MaxFps,
     };
+
+    /// <summary>Whether the quality (<c>Quality</c>) is Custom, a CRF the user picked, rather than a tier.</summary>
+    [JsonIgnore]
+    public bool IsCustomQuality => string.Equals(Quality, CustomQuality, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The qualities on offer: each accepted tier, then Custom (<c>CustomQuality</c>).</summary>
+    public static IReadOnlyList<string> Qualities { get; } = [.. QualityPreferenceDefinitions.Tiers.Keys, CustomQuality];
 
     /// <summary>Whether <c>value</c> is a resolution cap on offer, or null for the source's own.</summary>
     public static bool IsValidMaxShortSide(int? value) => value is null || ShortSideCaps.Contains(value.Value);

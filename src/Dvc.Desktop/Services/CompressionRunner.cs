@@ -33,7 +33,38 @@ public sealed class CompressionRunner(
     }
 
     /// <summary>
-    /// Compresses a probed video with the given settings, into the output
+    /// How a probed video would be encoded with the given settings: its
+    /// output size and framerate, and the CRF or bitrate. Pure: nothing is
+    /// encoded or written.
+    /// </summary>
+    /// <remarks>
+    /// Throws <c>CompressionFailedException</c> for settings the video can't
+    /// be encoded with, such as a file size too small for its length.
+    /// </remarks>
+    public static CompressionPlan Plan(SourceVideo source, CompressionSettings settings)
+    {
+        var request = settings.CreateRequest(source.Path);
+        var output = CompressionPlanner.PlanOutput(request, source.Info);
+        return CompressionPlanner.PlanEncode(request, source.Info, output);
+    }
+
+    /// <summary>
+    /// Compresses a probed video with the given settings, planned with
+    /// <c>Plan</c>. See the overload taking a plan.
+    /// </summary>
+    /// <remarks>
+    /// Throws <c>CompressionFailedException</c> for a failure whose message
+    /// can be shown to the user, such as a file size too small for the
+    /// video's length, or an output folder that can't be created or written
+    /// to.
+    /// </remarks>
+    public Task<CompressedVideo> CompressAsync(
+        SourceVideo source, CompressionSettings settings, IProgress<EncodeProgress>? progress,
+        CancellationToken cancellationToken) =>
+        CompressAsync(source, Plan(source, settings), settings, progress, cancellationToken);
+
+    /// <summary>
+    /// Compresses a probed video by a plan made for it (<c>Plan</c>), into the output
     /// folder they name (<c>CompressionSettings.ResolvedOutputFolder</c>),
     /// which is created if it doesn't exist. The encode is written to a
     /// temporary file there and only given its final name once it's
@@ -47,22 +78,21 @@ public sealed class CompressionRunner(
     /// Receives how far along the encode is, several times a second, on a
     /// background thread. Null for no reports.
     /// </param>
+    /// <param name="settings">
+    /// The settings the plan was made with, for where the video is saved and
+    /// whether its original goes to the Recycle Bin.
+    /// </param>
     /// <remarks>
     /// Throws <c>CompressionFailedException</c> for a failure whose message
-    /// can be shown to the user, such as a file size too small for the
-    /// video's length, or an output folder that can't be created or written
-    /// to.
+    /// can be shown to the user, such as an output folder that can't be
+    /// created or written to.
     /// </remarks>
     public async Task<CompressedVideo> CompressAsync(
-        SourceVideo source, CompressionSettings settings, IProgress<EncodeProgress>? progress,
+        SourceVideo source, CompressionPlan plan, CompressionSettings settings, IProgress<EncodeProgress>? progress,
         CancellationToken cancellationToken)
     {
         var inputPath = source.Path;
         var outputFolder = settings.ResolvedOutputFolder;
-
-        var request = settings.CreateRequest(inputPath);
-        var output = CompressionPlanner.PlanOutput(request, source.Info);
-        var plan = CompressionPlanner.PlanEncode(request, source.Info, output);
 
         var temporaryFile = CreateTemporaryFile(outputFolder, inputPath);
         var temporaryPath = temporaryFile.Name;
@@ -89,7 +119,7 @@ public sealed class CompressionRunner(
 
         List<string> warnings = [.. plan.Warnings, .. result.Warnings];
         var originalRecycled = settings.RecycleOriginals && RecycleOriginal(source, result.OutputSizeBytes, warnings);
-        return new CompressedVideo(outputPath, result.OutputSizeBytes, warnings, originalRecycled);
+        return new CompressedVideo(outputPath, result.OutputSizeBytes, warnings, originalRecycled, result.VideoBitrateBps);
     }
 
     /// <summary>
@@ -267,5 +297,11 @@ public sealed record SourceVideo(string Path, SourceInfo Info, long SizeBytes);
 /// go to the Recycle Bin. Usually empty.
 /// </param>
 /// <param name="OriginalRecycled">Whether the original video was moved to the Recycle Bin.</param>
+/// <param name="VideoBitrateBps">
+/// The video bitrate, in bps, an encode aiming for a file size finally used,
+/// lower than planned if it had to be redone to fit. Null for an encode at a
+/// constant quality.
+/// </param>
 public sealed record CompressedVideo(
-    string OutputPath, long SizeBytes, IReadOnlyList<string> Warnings, bool OriginalRecycled);
+    string OutputPath, long SizeBytes, IReadOnlyList<string> Warnings, bool OriginalRecycled,
+    long? VideoBitrateBps = null);

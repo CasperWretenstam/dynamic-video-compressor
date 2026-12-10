@@ -50,13 +50,30 @@
             </StackPanel>
 
             <StackPanel Spacing="4" IsVisible="{Binding IsQualityMethod}">
-                <TextBlock Classes="title" Text="Quality" />
+                <StackPanel Classes="heading">
+                    <TextBlock Classes="title" Text="Quality" />
+                    <controls:InfoTip Text="Each tier is a CRF (constant rate factor) for 1080p video, adjusted to the output's resolution, since the same CRF looks cleaner on more pixels: one lower at 720p, one higher at 1440p, two higher at 4K. Each video shows the CRF it gets." />
+                </StackPanel>
                 <ComboBox HorizontalAlignment="Stretch"
                           ItemsSource="{Binding QualityOptions}"
                           SelectedItem="{Binding SelectedQuality}" />
                 <TextBlock Classes="secondary"
                            Text="{Binding SelectedQuality.Description}"
                            TextWrapping="Wrap" />
+
+                <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding IsCustomQuality}">
+                    <StackPanel Classes="heading">
+                        <TextBlock Classes="title" Text="CRF" />
+                        <controls:InfoTip Text="The quality the encoder holds. Lower is better quality and larger files: about 6 lower roughly doubles the size, about 6 higher halves it. Around 18 is hard to tell from the source, 23 is a good balance, and 28 looks visibly softer. Used exactly as set, with no adjustment for resolution and no limit on the bitrate." />
+                    </StackPanel>
+                    <NumericUpDown Width="140"
+                                   HorizontalAlignment="Left"
+                                   Value="{Binding CustomCrf}"
+                                   Minimum="{x:Static services:CompressionSettings.MinCustomCrf}"
+                                   Maximum="{x:Static services:CompressionSettings.MaxCustomCrf}"
+                                   Increment="1"
+                                   FormatString="0" />
+                </StackPanel>
             </StackPanel>
 
             <StackPanel Spacing="4">

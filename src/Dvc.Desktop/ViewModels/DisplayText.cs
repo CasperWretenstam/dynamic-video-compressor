@@ -1,5 +1,6 @@
 using System.Globalization;
 using Dvc.Core.Compression;
+using Dvc.Core.Definitions;
 
 namespace Dvc.Desktop.ViewModels;
 
@@ -70,6 +71,45 @@ public static class DisplayText
 
         parts.Add(FileSize(sizeBytes));
         return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// A bitrate such as "2.4 Mbps", or "850 kbps" below 1 Mbps. Decimal
+    /// units, as bitrates are usually given.
+    /// </summary>
+    public static string Bitrate(long bitsPerSecond) =>
+        bitsPerSecond >= 1_000_000
+            ? $"{(bitsPerSecond / 1_000_000.0).ToString(bitsPerSecond < 100_000_000 ? "0.0" : "0", Culture)} Mbps"
+            : $"{Math.Max(1, (long)Math.Round(bitsPerSecond / 1000.0))} kbps";
+
+    /// <summary>
+    /// A resolution by its short side: the usual name for one on offer
+    /// ("720p", "4K"), or the short side with a "p" ("540p").
+    /// </summary>
+    public static string Resolution(int width, int height)
+    {
+        var shortSide = Math.Min(width, height);
+        return ResolutionDefinitions.ShortSides.FirstOrDefault(entry => entry.Value == shortSide).Key ?? $"{shortSide}p";
+    }
+
+    /// <summary>
+    /// The encode settings a plan uses, with the output's resolution: the
+    /// CRF for an encode at a constant quality ("CRF 22 (720p)"), or the
+    /// video bitrate for one aiming for a file size ("≈ 2.4 Mbps (720p)").
+    /// </summary>
+    /// <param name="finalVideoBitrateBps">
+    /// The bitrate an encode aiming for a file size finally used, if it's
+    /// done and it differs from the planned one. Null shows the planned one.
+    /// </param>
+    public static string EncodeSettings(CompressionPlan plan, long? finalVideoBitrateBps = null)
+    {
+        var resolution = Resolution(plan.Output.Width, plan.Output.Height);
+        return plan.Mode switch
+        {
+            ConstantQualityEncode mode => $"CRF {mode.Crf} ({resolution})",
+            TargetSizeEncode mode => $"≈ {Bitrate(finalVideoBitrateBps ?? mode.VideoBitrateBps)} ({resolution})",
+            _ => resolution,
+        };
     }
 
     /// <summary>

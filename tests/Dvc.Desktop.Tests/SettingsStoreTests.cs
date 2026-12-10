@@ -158,6 +158,29 @@ public class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void TheCustomQualityAndItsCrf_AreKept()
+    {
+        WriteFile("""{ "quality": "custom", "customCrf": 0 }""");
+
+        var settings = CreateStore().Current;
+
+        Assert.Equal(CompressionSettings.CustomQuality, settings.Quality);
+        Assert.Equal(0, settings.CustomCrf);
+    }
+
+    [Theory]
+    [InlineData("52")]
+    [InlineData("-1")]
+    [InlineData("22.5")]
+    [InlineData("\"23\"")]
+    public void ACrfOutOfRange_GetsTheDefault(string crf)
+    {
+        WriteFile($$"""{ "customCrf": {{crf}} }""");
+
+        Assert.Equal(CompressionSettings.Default.CustomCrf, CreateStore().Current.CustomCrf);
+    }
+
+    [Fact]
     public void AMissingSetting_GetsItsDefault()
     {
         WriteFile("""{ "encoderPreset": "medium" }""");

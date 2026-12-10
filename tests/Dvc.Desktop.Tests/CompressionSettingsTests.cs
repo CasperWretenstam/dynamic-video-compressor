@@ -70,6 +70,32 @@ public class CompressionSettingsTests
     }
 
     [Fact]
+    public void CreateRequest_AtTheCustomQuality_SendsTheCrfInsteadOfATier()
+    {
+        var settings = CompressionSettings.Default with
+        {
+            Method = CompressionMethod.Quality, Quality = CompressionSettings.CustomQuality, CustomCrf = 31,
+        };
+
+        var request = settings.CreateRequest("clip.mov");
+
+        Assert.Equal(31, request.Crf);
+        Assert.Null(request.QualityPreference);
+        Assert.Null(request.TargetSizeBytes);
+    }
+
+    [Fact]
+    public void CreateRequest_AimingForAFileSize_IgnoresTheCustomCrf()
+    {
+        var settings = CompressionSettings.Default with { Quality = CompressionSettings.CustomQuality, CustomCrf = 31 };
+
+        var request = settings.CreateRequest("clip.mov");
+
+        Assert.Null(request.Crf);
+        Assert.NotNull(request.TargetSizeBytes);
+    }
+
+    [Fact]
     public void CreateRequest_AimingForAFileSize_SendsBytesInsteadOfAQualityTier()
     {
         var settings = CompressionSettings.Default with { Method = CompressionMethod.FileSize, TargetSizeMb = 9.5m };

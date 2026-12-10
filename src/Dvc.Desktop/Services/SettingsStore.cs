@@ -102,7 +102,10 @@ public sealed class SettingsStore
 
         return new CompressionSettings
         {
-            Quality = ReadName(root, "quality", QualityPreferenceDefinitions.Tiers.Keys) ?? defaults.Quality,
+            Quality = ReadName(root, "quality", CompressionSettings.Qualities) ?? defaults.Quality,
+            CustomCrf = Read<int>(root, "customCrf") is { } crf && EncoderPresetDefinitions.IsValidCrf(crf)
+                ? crf
+                : defaults.CustomCrf,
             MaxShortSide = ReadCap(root, "maxShortSide", defaults.MaxShortSide,
                 (int value) => CompressionSettings.IsValidMaxShortSide(value)),
             MaxFps = ReadCap(root, "maxFps", defaults.MaxFps,
