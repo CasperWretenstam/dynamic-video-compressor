@@ -224,23 +224,42 @@
         <Setter Property="Height" Value="{StaticResource IconSize}" />
     </Style>
 
-    <!-- A word before a list, such as "Up to" before a limit. Blank keeps
-         its space while hiding it, so the list beside it doesn't move. -->
-    <Style Selector="TextBlock.fieldPrefix">
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Margin" Value="{StaticResource FieldPrefixMargin}" />
-    </Style>
-    <Style Selector="TextBlock.fieldPrefix.blank">
+    <!-- A soft shadow over a scrolling area's top or bottom edge, fading
+         in while there's more out of view past it (shown). It lets clicks
+         through to what's under it. -->
+    <Style Selector="Border.scrollShadow">
+        <Setter Property="Height" Value="{StaticResource ScrollShadowHeight}" />
+        <Setter Property="IsHitTestVisible" Value="False" />
         <Setter Property="Opacity" Value="0" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="{StaticResource ScrollShadowFade}" />
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.scrollShadow.top">
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Background" Value="{DynamicResource ScrollShadowTopBrush}" />
+    </Style>
+    <Style Selector="Border.scrollShadow.bottom">
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Background" Value="{DynamicResource ScrollShadowBottomBrush}" />
+    </Style>
+    <Style Selector="Border.scrollShadow.shown">
+        <Setter Property="Opacity" Value="1" />
     </Style>
 
     <!-- A group of settings' heading, such as Compression or Output, with a
-         line across the panel above it. -->
+         line above it, as wide as the settings below it. The first one's line
+         is at the very top, under the panel's title. -->
     <Style Selector="Border.sectionHeader">
         <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
         <Setter Property="Margin" Value="{StaticResource SectionHeaderMargin}" />
         <Setter Property="Padding" Value="{StaticResource SectionHeaderPadding}" />
+    </Style>
+    <Style Selector="Border.sectionHeader:nth-child(1)">
+        <Setter Property="Margin" Value="0" />
     </Style>
 
     <!-- A heading over a group of settings, such as Compression or Output. -->

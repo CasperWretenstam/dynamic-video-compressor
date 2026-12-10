@@ -48,22 +48,18 @@ public class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ACap_IsMarkedAsALimit_AndOriginalIsNot()
+    public void ACap_ReadsAsALimitOncePicked_AndOriginalAsItself()
     {
         var viewModel = CreateViewModel(TestSettings.Store(_folder));
 
-        Assert.True(viewModel.IsResolutionLimited);
-        Assert.True(viewModel.IsFramerateLimited);
-
-        var changed = new List<string?>();
-        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-        viewModel.SelectedResolution = viewModel.ResolutionOptions[0];
-        viewModel.SelectedFramerate = viewModel.FramerateOptions[0];
-
-        Assert.False(viewModel.IsResolutionLimited);
-        Assert.False(viewModel.IsFramerateLimited);
-        Assert.Contains(nameof(SettingsViewModel.IsResolutionLimited), changed);
-        Assert.Contains(nameof(SettingsViewModel.IsFramerateLimited), changed);
+        Assert.Equal(
+            ["Original", "Up to 4K", "Up to 1440p", "Up to 1080p", "Up to 720p", "Up to 480p", "Up to 360p"],
+            viewModel.ResolutionOptions.Select(option => option.SelectedLabel));
+        Assert.Equal(
+            ["Original", "Up to 60 fps", "Up to 30 fps", "Up to 24 fps"],
+            viewModel.FramerateOptions.Select(option => option.SelectedLabel));
+        Assert.All(viewModel.QualityOptions, option => Assert.Equal(option.Label, option.SelectedLabel));
+        Assert.All(viewModel.PresetOptions, option => Assert.Equal(option.Label, option.SelectedLabel));
     }
 
     [Fact]
