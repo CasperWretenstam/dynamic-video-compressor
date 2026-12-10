@@ -199,8 +199,10 @@ A Custom CRF has no limit, so it shows no size. A file size too small for a vide
 
 - **Pause** lets the current video finish, then stops the queue. Until then, **Resume** takes the pause back. Once it has stopped, **Start** carries on with the next video.
 - **Stop now** stops the current video straight away and stops the queue. That video stays first in line and starts again from the beginning when you click **Start**.
-- **Remove** takes a video out of the queue. On the video being compressed, it stops that compression and the queue moves on to the next one.
-- **Retry** puts a failed video back at the end of the queue. It's compressed in turn if the queue is running, and otherwise waits for **Start**. A video that couldn't be read is checked again, so you can fix or replace the file and retry.
+Click a video in the list to select it; its buttons appear on it. One video is selected at a time.
+
+- **Remove** (or the Delete key) takes the selected video out of the queue, and selects the next one. On the video being compressed, it stops that compression and the queue moves on to the next one.
+- **Retry**, on a selected failed video, puts it back at the end of the queue. It's compressed in turn if the queue is running, and otherwise waits for **Start**. A video that couldn't be read is checked again, so you can fix or replace the file and retry.
 - **Clear finished** removes done and failed videos from the list. The compressed files stay where they are.
 
 Files that aren't supported videos and videos already in the queue are skipped, with a message naming them. A folder adds its videos, subfolders included, in alphabetical order of their paths, and quietly passes over everything else in it, such as photos; a folder with no videos in it is named in the message. If your output folder is inside the folder you add (as the default one is inside Videos), the videos in it aren't added, since the app compressed those already; add the output folder itself if you do want them. The queue isn't saved: closing the app while videos are waiting or one is being compressed asks first, then stops the compression and empties the queue.
@@ -212,7 +214,7 @@ Compressed videos go to the folder shown under **Save to**, in the settings pane
 - **Change…** picks another folder, including the source videos' own folder. The choice is remembered, and applies to every video that hasn't started compressing yet.
 - **Open** opens the folder in Explorer.
 - **Use default** goes back to the default folder.
-- **Show in folder** on a finished video opens its folder in Explorer with the file selected. If the file has been moved or deleted since, the app says so.
+- **Show in folder** on a selected finished video opens its folder in Explorer with the file selected. If the file has been moved or deleted since, the app says so.
 
 If the folder can't be used when a video's turn comes (its drive is unplugged, or you can't save files there), that video fails with a message saying so, and the folder setting is kept. A folder that's been deleted is created again.
 
@@ -224,7 +226,7 @@ While a video is being compressed, the unfinished output is a `clip.<random lett
 
 ### Settings
 
-The settings panel on the right (**Settings** in the toolbar shows or hides it) sets how every video is compressed and where it's saved. A change applies to each video that hasn't started compressing yet, including ones already waiting; the video being compressed keeps the settings it started with.
+The settings panel on the right of the **Compress** tab (**Settings** in the toolbar shows or hides it; drag its left edge to make it wider or narrower) sets how every video is compressed and where it's saved. A change applies to each video that hasn't started compressing yet, including ones already waiting; the video being compressed keeps the settings it started with.
 
 The **i** beside a setting explains it: hover over it, click it, or reach it with Tab.
 

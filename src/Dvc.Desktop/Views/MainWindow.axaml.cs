@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -16,14 +17,47 @@ public partial class MainWindow : Window
     // request doesn't open another.
     private bool _confirmingClose;
 
+    // The settings column's width and smallest width while the panel shows:
+    // as the layout starts it, or as the splitter last left it.
+    private GridLength _settingsWidth;
+    private readonly double _settingsMinWidth;
+
     public MainWindow()
     {
         InitializeComponent();
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+
+        var settingsColumn = CompressLayout.ColumnDefinitions[2];
+        _settingsWidth = settingsColumn.Width;
+        _settingsMinWidth = settingsColumn.MinWidth;
+        SettingsPanel.PropertyChanged += OnSettingsPanelPropertyChanged;
     }
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
+
+    // A hidden settings panel gives its column's width up to the queue, and
+    // gets the width it had back when it shows again.
+    private void OnSettingsPanelPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != IsVisibleProperty)
+        {
+            return;
+        }
+
+        var settingsColumn = CompressLayout.ColumnDefinitions[2];
+        if (SettingsPanel.IsVisible)
+        {
+            settingsColumn.MinWidth = _settingsMinWidth;
+            settingsColumn.Width = _settingsWidth;
+        }
+        else
+        {
+            _settingsWidth = settingsColumn.Width;
+            settingsColumn.MinWidth = 0;
+            settingsColumn.Width = new GridLength(0);
+        }
+    }
 
     // Files and folders can be dropped. Whether each file is a video the
     // queue takes, and which videos a folder holds, is decided when it's

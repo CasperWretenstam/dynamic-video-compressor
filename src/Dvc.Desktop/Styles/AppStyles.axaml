@@ -26,6 +26,79 @@
         <Setter Property="Padding" Value="{StaticResource CardPadding}" />
     </Style>
 
+    <!-- The window's main tabs (Compress, Clips): headers sized like the
+         rest of the app's text rather than the theme's large ones, and
+         the content running to the window's edges. -->
+    <Style Selector="TabControl.main">
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TabControl.main /template/ ItemsPresenter#PART_ItemsPresenter">
+        <Setter Property="Margin" Value="{StaticResource TabStripMargin}" />
+    </Style>
+    <Style Selector="TabControl.main > TabItem">
+        <Setter Property="FontSize" Value="{StaticResource TabHeaderFontSize}" />
+        <Setter Property="MinHeight" Value="{StaticResource TabHeaderMinHeight}" />
+        <Setter Property="Padding" Value="{StaticResource TabHeaderPadding}" />
+    </Style>
+
+    <!-- A line between groups of toolbar buttons. -->
+    <Style Selector="Border.toolbarSeparator">
+        <Setter Property="Width" Value="1" />
+        <Setter Property="Margin" Value="{StaticResource ToolbarSeparatorMargin}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceBorderBrush}" />
+    </Style>
+
+    <!-- The handle between the queue and the settings panel. The panel's
+         own edge is the visible line. -->
+    <Style Selector="GridSplitter.panelSplitter">
+        <Setter Property="Width" Value="{StaticResource SplitterWidth}" />
+        <Setter Property="MinWidth" Value="{StaticResource SplitterWidth}" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+    <!-- A message about the whole app, above the tabs, such as an update
+         or missing ffmpeg. Combined with info or warning for its look. -->
+    <Style Selector="Border.banner">
+        <Setter Property="Margin" Value="{StaticResource BannerMargin}" />
+    </Style>
+
+    <!-- The queue: a list of cards, with no list highlight of its own; the
+         selected card is outlined instead. -->
+    <Style Selector="ListBox.queue">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.queue ListBoxItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="{StaticResource QueueItemMargin}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ListBox.queue ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.queue ListBoxItem:pointerover Border.card">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+    </Style>
+    <Style Selector="ListBox.queue ListBoxItem:selected Border.card">
+        <Setter Property="BorderBrush" Value="{DynamicResource SelectedBorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceSelectedBrush}" />
+    </Style>
+
+    <!-- A card's status, such as Waiting or 45%, at its top right. -->
+    <Style Selector="TextBlock.status">
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+
+    <!-- The selected card's buttons, along its bottom right. -->
+    <Style Selector="StackPanel.cardActions">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Spacing" Value="{StaticResource ControlSpacing}" />
+        <Setter Property="Margin" Value="{StaticResource CardActionsMargin}" />
+    </Style>
+
     <!-- A message the user should read before carrying on, such as missing
          ffmpeg or skipped files. -->
     <Style Selector="Border.warning">
