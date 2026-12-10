@@ -248,7 +248,7 @@ Switching method keeps the other one's setting, so switching back brings it back
 | Save to (under **Output**) | Any folder (see "Where output goes") | `Videos\Dynamic Video Compressor` |
 | Original videos (under **Output**) | Kept, or moved to the Recycle Bin once compressed | Kept |
 
-**Quality tiers and CRF.** Each tier is a CRF (constant rate factor, the quality level x264 holds) for 1080p video, shown in the list ("Balanced · CRF 23 at 1080p"). It's adjusted to each video's output resolution, since the same CRF looks cleaner on more pixels: one lower at 720p and below, one higher at 1440p, two higher at 4K. **Custom CRF** sets the CRF yourself, from 0 to 51: lower is better quality and larger files, and about 6 lower roughly doubles the size. It's used exactly as set, with no resolution adjustment and none of the limit on the bitrate that the tiers keep for unusually complex footage.
+**Quality tiers and CRF.** Each tier is a CRF (constant rate factor, the quality level x264 holds) for 1080p video, shown in the list ("Balanced · CRF 23 at 1080p"). It's adjusted to each video's output resolution, since the same CRF looks cleaner on more pixels: one lower at 720p and below, one higher at 1440p, two higher at 4K. **Custom CRF** sets the CRF yourself, from 0 to 51: lower is better quality and larger files, and about 6 lower roughly doubles the size. It's used exactly as set: it isn't adjusted to the output resolution, and it has none of the limit on the bitrate that the tiers keep for unusually complex footage.
 
 Resolution, framerate and the encoder preset apply to both methods. With File size, a lower resolution usually looks better than a high one squeezed into the same size.
 

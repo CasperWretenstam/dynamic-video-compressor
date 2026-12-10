@@ -58,8 +58,9 @@ public static class CompressionPlanner
                 "Exactly one of a target size, a quality preference and a CRF must be set.", nameof(request));
         }
 
-        // A CRF set directly is used as given: no adjustment to the output
-        // resolution, and no bitrate ceiling, since neither is what was set.
+        // A CRF set directly is used as given: unlike a tier's, it isn't
+        // shifted to suit the output resolution, and it gets no bitrate
+        // ceiling, since neither is what was set.
         if (request.Crf is { } crf)
         {
             if (!EncoderPresetDefinitions.IsValidCrf(crf))
