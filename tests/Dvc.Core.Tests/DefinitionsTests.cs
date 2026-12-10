@@ -68,6 +68,17 @@ public class EncoderPresetDefinitionsTests
         Assert.True(EncoderPresetDefinitions.Presets.ContainsKey(EncoderPresetDefinitions.Default));
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(23, true)]
+    [InlineData(51, true)]
+    [InlineData(-1, false)]
+    [InlineData(52, false)]
+    public void IsValidCrf_AcceptsLibx264s8BitRange(int crf, bool expected)
+    {
+        Assert.Equal(expected, EncoderPresetDefinitions.IsValidCrf(crf));
+    }
+
     [Fact]
     public void Presets_AreCaseInsensitive()
     {

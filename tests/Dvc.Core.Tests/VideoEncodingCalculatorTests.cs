@@ -204,4 +204,32 @@ public class VideoEncodingCalculatorTests
     {
         Assert.Equal(0, VideoEncodingCalculator.ResolveAudioBitrateBps(hasAudioStream: false, sourceBps));
     }
+
+    [Fact]
+    public void CorrectedBitrateBps_LowersByOvershootPlusMargin()
+    {
+        // 1MB over across 10s is 800kbps; with the 10% margin, 880kbps less.
+        var corrected = VideoEncodingCalculator.CorrectedBitrateBps(
+            bitrateBps: 2_000_000, actualSizeBytes: 11_000_000, targetSizeBytes: 10_000_000, durationSeconds: 10);
+
+        Assert.Equal(1_120_000, corrected);
+    }
+
+    [Fact]
+    public void CorrectedBitrateBps_NeverRaisesTheBitrate()
+    {
+        var corrected = VideoEncodingCalculator.CorrectedBitrateBps(
+            bitrateBps: 2_000_000, actualSizeBytes: 9_000_000, targetSizeBytes: 10_000_000, durationSeconds: 10);
+
+        Assert.Equal(2_000_000, corrected);
+    }
+
+    [Fact]
+    public void CorrectedBitrateBps_CanFallBelowZeroForAHugeOvershoot()
+    {
+        var corrected = VideoEncodingCalculator.CorrectedBitrateBps(
+            bitrateBps: 100_000, actualSizeBytes: 10_000_000, targetSizeBytes: 1_000_000, durationSeconds: 10);
+
+        Assert.True(corrected < 0);
+    }
 }

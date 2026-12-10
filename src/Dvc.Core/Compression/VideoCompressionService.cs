@@ -20,10 +20,6 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
     // compression fails.
     private const int MaxSizeCorrectionAttempts = 2;
 
-    // Shave slightly more than the measured overshoot so a near-miss
-    // doesn't need yet another attempt.
-    private const double OvershootCorrectionMargin = 1.1;
-
     // ffmpeg's null muxer needs an OS-specific discard target.
     private static readonly string NullOutputPath = OperatingSystem.IsWindows() ? "NUL" : "/dev/null";
 
@@ -109,14 +105,15 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
     {
         var source = plan.Source;
         var output = plan.Output;
-        var bufSizeBps = (long)(mode.MaxRateBps * BufSizeMultiplier);
+        long? bufSizeBps = mode.MaxRateBps is { } maxRateBps ? (long)(maxRateBps * BufSizeMultiplier) : null;
 
         logger.LogInformation(
-            "Compressing: {DurationSeconds}s {SourceWidth}x{SourceHeight} {SourceFps}fps source -> {QualityPreference} (CRF {Crf}) @ {Width}x{Height}, {Fps} ({EncoderPreset}, maxrate {MaxRateBps}bps, bufsize {BufSizeBps}bps)",
-            source.DurationSeconds, source.Width, source.Height, source.Fps, mode.QualityPreference, mode.Crf,
-            output.Width, output.Height,
+            "Compressing: {DurationSeconds}s {SourceWidth}x{SourceHeight} {SourceFps}fps source -> {QualityPreference} (CRF {Crf}) @ {Width}x{Height}, {Fps} ({EncoderPreset}, {RateLimit})",
+            source.DurationSeconds, source.Width, source.Height, source.Fps, mode.QualityPreference ?? "CRF set directly",
+            mode.Crf, output.Width, output.Height,
             output.ForceFps ? $"{output.Fps!.Value.ToString(CultureInfo.InvariantCulture)}fps" : "source fps",
-            output.EncoderPreset, mode.MaxRateBps, bufSizeBps);
+            output.EncoderPreset,
+            mode.MaxRateBps is { } rate ? $"maxrate {rate}bps, bufsize {bufSizeBps}bps" : "no bitrate ceiling");
 
         var reporter = new ProgressReporter(progress, source.DurationSeconds, Attempt: 1);
         await EncodeCrfAsync(plan.InputPath, outputPath, output, mode.Crf, mode.MaxRateBps, bufSizeBps, reporter, cancellationToken);
@@ -177,8 +174,8 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
             // Lower the bitrate by the measured overshoot plus a margin. It
             // only goes down, so the source cap still holds. If nothing is
             // left, the encoder can't get small enough at this resolution/fps.
-            var overshootBps = (long)((actualSizeBytes - requestedSizeBytes) * 8.0 / durationSeconds);
-            targetBitrateBps -= (long)(overshootBps * OvershootCorrectionMargin);
+            targetBitrateBps = VideoEncodingCalculator.CorrectedBitrateBps(
+                targetBitrateBps, actualSizeBytes, requestedSizeBytes, durationSeconds);
 
             if (targetBitrateBps < CompressionPlanner.MinEncodableVideoBitrateBps)
             {
@@ -198,7 +195,7 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
         // not exactly as requested". Individual retries stay in the log.
         if (attempt == 1)
         {
-            return new CompressionResult([], actualSizeBytes);
+            return new CompressionResult([], actualSizeBytes, targetBitrateBps);
         }
 
         var correctionWarning =
@@ -206,23 +203,31 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
             $"{attempt - 1} additional encode(s) to {ByteFormatting.Format(actualSizeBytes)}.";
         logger.LogWarning("{Warning}", correctionWarning);
 
-        return new CompressionResult([correctionWarning], actualSizeBytes);
+        return new CompressionResult([correctionWarning], actualSizeBytes, targetBitrateBps);
     }
 
     // Single constant-quality pass: the encoder holds a perceived quality
     // level and spends whatever bitrate each scene needs to reach it.
-    // maxrate/bufsize only cap the worst case on unusually complex content.
+    // maxrate/bufsize, when given, only cap the worst case on unusually
+    // complex content.
     private static async Task EncodeCrfAsync(
-        string inputPath, string outputPath, OutputSettings settings, int crf, long maxRateBps, long bufSizeBps,
+        string inputPath, string outputPath, OutputSettings settings, int crf, long? maxRateBps, long? bufSizeBps,
         ProgressReporter reporter, CancellationToken cancellationToken)
     {
         await FFMpegArguments
             .FromFileInput(inputPath)
-            .OutputToFile(outputPath, overwrite: true, options => ApplyAudioSettings(ApplyVideoSettings(options, settings), settings)
-                .WithConstantRateFactor(crf)
-                .WithCustomArgument($"-maxrate {maxRateBps}")
-                .WithCustomArgument($"-bufsize {bufSizeBps}")
-                .WithFastStart())
+            .OutputToFile(outputPath, overwrite: true, options =>
+            {
+                ApplyAudioSettings(ApplyVideoSettings(options, settings), settings).WithConstantRateFactor(crf);
+                if (maxRateBps is not null && bufSizeBps is not null)
+                {
+                    options
+                        .WithCustomArgument($"-maxrate {maxRateBps}")
+                        .WithCustomArgument($"-bufsize {bufSizeBps}");
+                }
+
+                options.WithFastStart();
+            })
             .CancellableThrough(cancellationToken)
             .WithProgress(reporter, EncodePass.Single)
             .ProcessAsynchronously();

@@ -17,13 +17,20 @@ public abstract record EncodeMode
 /// quality level and spends whatever bitrate each scene needs, so the output
 /// size follows the content.
 /// </summary>
-/// <param name="QualityPreference">The quality tier the CRF was resolved from.</param>
+/// <param name="QualityPreference">
+/// The quality tier the CRF was resolved from, or null when the CRF was set
+/// directly.
+/// </param>
 /// <param name="Crf">The libx264 constant rate factor.</param>
 /// <param name="MaxRateBps">
 /// The VBV maxrate, in bps, which only bounds the worst case on unusually
-/// complex content.
+/// complex content. Null for no ceiling, as for a CRF set directly.
 /// </param>
-public sealed record ConstantQualityEncode(string QualityPreference, int Crf, long MaxRateBps) : EncodeMode;
+public sealed record ConstantQualityEncode(string? QualityPreference, int Crf, long? MaxRateBps) : EncodeMode
+{
+    /// <summary>Whether the CRF was set directly rather than resolved from a quality tier.</summary>
+    public bool IsCrfSetDirectly => QualityPreference is null;
+}
 
 /// <summary>
 /// An average-bitrate encode aiming for a file size. An output over the

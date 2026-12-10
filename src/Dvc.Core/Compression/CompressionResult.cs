@@ -6,4 +6,9 @@ namespace Dvc.Core.Compression;
 /// re-encoding to fit its target size. Written to be shown to end users.
 /// </param>
 /// <param name="OutputSizeBytes">The output file's size, in bytes.</param>
-public sealed record CompressionResult(IReadOnlyList<string> Warnings, long OutputSizeBytes);
+/// <param name="VideoBitrateBps">
+/// The video bitrate, in bps, an encode aiming for a file size finally used,
+/// lower than planned if the output needed re-encoding to fit. Null for a
+/// constant-quality encode, which has no set bitrate.
+/// </param>
+public sealed record CompressionResult(IReadOnlyList<string> Warnings, long OutputSizeBytes, long? VideoBitrateBps = null);
