@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Dvc.Desktop.Services;
 
 namespace Dvc.Desktop.ViewModels;
@@ -31,6 +32,12 @@ public partial class MainWindowViewModel(
     /// <summary>Whether the settings panel is showing. It starts open.</summary>
     [ObservableProperty]
     public partial bool IsSettingsOpen { get; set; } = true;
+
+    [RelayCommand]
+    private void ShowSettings() => IsSettingsOpen = true;
+
+    [RelayCommand]
+    private void HideSettings() => IsSettingsOpen = false;
 
     /// <summary>
     /// The message the window shows until ffmpeg is ready: that the check is

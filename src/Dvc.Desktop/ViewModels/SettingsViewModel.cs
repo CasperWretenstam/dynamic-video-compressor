@@ -6,11 +6,27 @@ using Dvc.Desktop.Services;
 
 namespace Dvc.Desktop.ViewModels;
 
+/// <summary>
+/// One choice in a settings list as a list shows it, whatever the type of
+/// the value it sets.
+/// </summary>
+public interface ISettingOption
+{
+    /// <summary>The choice's name as shown in the list.</summary>
+    string Label { get; }
+
+    /// <summary>
+    /// What picking the choice does, in a sentence or two, shown as its
+    /// tooltip. Null when the label says it all.
+    /// </summary>
+    string? Description { get; }
+}
+
 /// <summary>One choice in a settings list: the value it sets, and how it's shown.</summary>
 /// <param name="Value">The setting's value when this choice is picked.</param>
 /// <param name="Label">The choice's name as shown in the list.</param>
-/// <param name="Description">What picking this choice means, shown under the list. Empty when the label says it all.</param>
-public sealed record SettingOption<T>(T Value, string Label, string Description = "")
+/// <param name="Description">What picking this choice does, shown as its tooltip. Null when the label says it all.</param>
+public sealed record SettingOption<T>(T Value, string Label, string? Description = null) : ISettingOption
 {
     /// <summary>The label, which a list shows when it has no template for the choice.</summary>
     public override string ToString() => Label;
@@ -44,6 +60,30 @@ public partial class SettingsViewModel : ObservableObject
         Apply(store.Current);
     }
 
+    // What each tier and preset gives, in a few words for the choice's
+    // tooltip. The engine's own descriptions explain more than a tooltip
+    // needs, and are used for any tier or preset missing here.
+    private static readonly Dictionary<string, string> TierDescriptions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [QualityPreferenceDefinitions.SmallerSize] = "Smallest files. Fine detail softens.",
+        [QualityPreferenceDefinitions.Balanced] = "Looks like the source at normal viewing. Recommended.",
+        [QualityPreferenceDefinitions.HigherQuality] = "Hard to tell from the source. Larger files.",
+    };
+
+    private static readonly Dictionary<string, string> PresetDescriptions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ultrafast"] = "Fastest, by far the largest files.",
+        ["superfast"] = "Very fast, much larger files.",
+        ["veryfast"] = "Fast, large files.",
+        ["faster"] = "Quicker than medium, larger files.",
+        ["fast"] = "A little quicker than medium, a little larger files.",
+        ["medium"] = "The middle ground between speed and size.",
+        ["slow"] = "Slower, smaller files. Recommended.",
+        ["slower"] = "Much slower, a little smaller.",
+        ["veryslow"] = "Very slow, slightly smaller.",
+        ["placebo"] = "Extremely slow, almost no gain.",
+    };
+
     /// <summary>
     /// The quality tiers, each labelled with its CRF at 1080p ("Balanced ·
     /// CRF 23 at 1080p") and described, then Custom, for a CRF the user
@@ -53,32 +93,42 @@ public partial class SettingsViewModel : ObservableObject
     [
         .. QualityPreferenceDefinitions.Tiers.Select(tier =>
             new SettingOption<string>(
-                tier.Key, $"{SplitWords(tier.Key)} · CRF {tier.Value.Crf} at 1080p", tier.Value.Description)),
-        new(CompressionSettings.CustomQuality, "Custom CRF",
-            "Encodes at exactly the CRF you set, whatever the resolution."),
+                tier.Key,
+                $"{SplitWords(tier.Key)} · CRF {tier.Value.Crf} at 1080p",
+                TierDescriptions.GetValueOrDefault(tier.Key, tier.Value.Description))),
+        new(CompressionSettings.CustomQuality, "Custom CRF", "Pick the quality number yourself."),
     ];
 
-    /// <summary>The source's own resolution, then each cap on offer, largest first.</summary>
+    /// <summary>
+    /// The source's own resolution, then each cap on offer, largest first,
+    /// labelled with the resolution alone ("1080p"); the panel says it's a
+    /// limit.
+    /// </summary>
     public IReadOnlyList<SettingOption<int?>> ResolutionOptions { get; } =
     [
-        new(null, "Original", "Keeps the source's resolution, however large."),
+        new(null, "Original", "Keeps each video's own resolution."),
         .. CompressionSettings.ShortSideCaps.Select(shortSide =>
-            new SettingOption<int?>(shortSide, $"Up to {ResolutionLabel(shortSide)}")),
+            new SettingOption<int?>(shortSide, ResolutionLabel(shortSide))),
     ];
 
-    /// <summary>The source's own framerate, then each cap on offer, highest first.</summary>
+    /// <summary>
+    /// The source's own framerate, then each cap on offer, highest first,
+    /// labelled with the framerate alone ("30 fps"); the panel says it's a
+    /// limit.
+    /// </summary>
     public IReadOnlyList<SettingOption<double?>> FramerateOptions { get; } =
     [
-        new(null, "Original", "Keeps the source's framerate, however high."),
+        new(null, "Original", "Keeps each video's own framerate."),
         .. CompressionSettings.FpsCaps.Select(fps =>
-            new SettingOption<double?>(fps, $"Up to {fps.ToString(CultureInfo.InvariantCulture)} fps")),
+            new SettingOption<double?>(fps, $"{fps.ToString(CultureInfo.InvariantCulture)} fps")),
     ];
 
-    /// <summary>The encoder presets, fastest first, each with its description.</summary>
+    /// <summary>The encoder presets, fastest first, each with what it gives.</summary>
     public IReadOnlyList<SettingOption<string>> PresetOptions { get; } =
     [
         .. EncoderPresetDefinitions.Presets.Select(preset =>
-            new SettingOption<string>(preset.Key, preset.Key, preset.Value)),
+            new SettingOption<string>(
+                preset.Key, preset.Key, PresetDescriptions.GetValueOrDefault(preset.Key, preset.Value))),
     ];
 
     /// <summary>
@@ -107,11 +157,25 @@ public partial class SettingsViewModel : ObservableObject
 
     /// <summary>The resolution cap picked, or the choice to keep the source's resolution.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsResolutionLimited))]
     public partial SettingOption<int?>? SelectedResolution { get; set; }
+
+    /// <summary>
+    /// Whether the resolution picked (<c>SelectedResolution</c>) is a cap
+    /// rather than the source's own, which the panel marks with "Up to".
+    /// </summary>
+    public bool IsResolutionLimited => SelectedResolution is { Value: not null };
 
     /// <summary>The framerate cap picked, or the choice to keep the source's framerate.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFramerateLimited))]
     public partial SettingOption<double?>? SelectedFramerate { get; set; }
+
+    /// <summary>
+    /// Whether the framerate picked (<c>SelectedFramerate</c>) is a cap
+    /// rather than the source's own, which the panel marks with "Up to".
+    /// </summary>
+    public bool IsFramerateLimited => SelectedFramerate is { Value: not null };
 
     /// <summary>The encoder preset picked.</summary>
     [ObservableProperty]

@@ -226,9 +226,9 @@ While a video is being compressed, the unfinished output is a `clip.<random lett
 
 ### Settings
 
-The settings panel on the right of the **Compress** tab (**Settings** in the toolbar shows or hides it; drag its left edge to make it wider or narrower) sets how every video is compressed and where it's saved. A change applies to each video that hasn't started compressing yet, including ones already waiting; the video being compressed keeps the settings it started with.
+The settings panel on the right of the **Compress** tab (**›** beside its title hides it, and **‹ Settings** at the right end of the toolbar brings it back; drag its left edge to make it wider or narrower) sets how every video is compressed and where it's saved. A change applies to each video that hasn't started compressing yet, including ones already waiting; the video being compressed keeps the settings it started with.
 
-The **i** beside a setting explains it: hover over it, click it, or reach it with Tab.
+Hover over a setting's name or the **i** beside it for a short explanation, or reach it with Tab. The choices in each list, and the **File size** and **Quality** buttons, explain themselves the same way when you hover over them.
 
 **Compression** starts with the method, **File size** or **Quality**, and shows only that method's setting:
 
@@ -241,10 +241,10 @@ Switching method keeps the other one's setting, so switching back brings it back
 |---|---|---|
 | Method | File size or Quality | File size |
 | File size (File size method) | A size in MB to land just under | 10 MB |
-| Quality (Quality method) | Smaller size, Balanced or Higher quality, each described in the panel, or Custom CRF | Balanced (CRF 23 when Custom is picked) |
+| Quality (Quality method) | Smaller size, Balanced or Higher quality, or Custom CRF | Balanced (CRF 23 when Custom is picked) |
 | Resolution | Original, or up to 4K, 1440p, 1080p, 720p, 480p or 360p (the short side, so portrait videos work the same way) | Up to 1080p |
 | Framerate | Original, or up to 60, 30 or 24fps | Up to 30fps |
-| Encoder preset (under **Advanced**) | libx264's presets, from `ultrafast` to `placebo`, the one picked described behind its **i**. Slower presets give smaller files at the same quality | `slow` |
+| Encoder preset (under **Advanced**) | libx264's presets, from `ultrafast` to `placebo`. Slower presets give smaller files at the same quality | `slow` |
 | Save to (under **Output**) | Any folder (see "Where output goes") | `Videos\Dynamic Video Compressor` |
 | Original videos (under **Output**) | Kept, or moved to the Recycle Bin once compressed | Kept |
 

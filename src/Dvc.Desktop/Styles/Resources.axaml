@@ -51,8 +51,18 @@
     <CornerRadius x:Key="SegmentLastCornerRadius">0,4,4,0</CornerRadius>
 
     <x:Double x:Key="HeadingSpacing">6</x:Double>
-    <x:Double x:Key="InfoTipSize">18</x:Double>
-    <CornerRadius x:Key="InfoTipCornerRadius">9</CornerRadius>
+    <x:Double x:Key="InfoMarkerSize">18</x:Double>
+    <CornerRadius x:Key="InfoMarkerCornerRadius">9</CornerRadius>
+    <Thickness x:Key="FieldPrefixMargin">0,0,8,0</Thickness>
+    <!-- Out to the panel's edges, past its padding (PagePadding). -->
+    <Thickness x:Key="SectionHeaderMargin">-16,8,-16,0</Thickness>
+    <Thickness x:Key="SectionHeaderPadding">16,16,16,0</Thickness>
+    <Thickness x:Key="IconButtonPadding">8</Thickness>
+    <x:Double x:Key="IconSize">12</x:Double>
+
+    <!-- Arrows for showing and hiding the settings panel. -->
+    <StreamGeometry x:Key="ChevronLeftGeometry">M 10.5,1.5 L 11.9,2.9 L 6.8,8 L 11.9,13.1 L 10.5,14.5 L 4,8 Z</StreamGeometry>
+    <StreamGeometry x:Key="ChevronRightGeometry">M 5.5,1.5 L 12,8 L 5.5,14.5 L 4.1,13.1 L 9.2,8 L 4.1,2.9 Z</StreamGeometry>
 
     <!-- The main window's columns: the queue, and the settings panel
          beside it, which the splitter between them resizes. -->
@@ -63,8 +73,9 @@
     <x:Double x:Key="SplitterWidth">5</x:Double>
 
     <!-- Text sizes beyond the theme's own. -->
-    <x:Double x:Key="InfoTipFontSize">11</x:Double>
+    <x:Double x:Key="InfoMarkerFontSize">11</x:Double>
     <x:Double x:Key="TabHeaderFontSize">15</x:Double>
     <x:Double x:Key="SectionTitleFontSize">16</x:Double>
+    <x:Double x:Key="PanelTitleFontSize">20</x:Double>
 
 </ResourceDictionary>
