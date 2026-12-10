@@ -84,6 +84,25 @@
         <Setter Property="CornerRadius" Value="{StaticResource SegmentLastCornerRadius}" />
     </Style>
 
+    <!-- The small round "i" beside a setting that shows its explanation
+         (InfoTip). -->
+    <Style Selector="Button.infoTip">
+        <Setter Property="Width" Value="{StaticResource InfoTipSize}" />
+        <Setter Property="Height" Value="{StaticResource InfoTipSize}" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource InfoTipCornerRadius}" />
+        <Setter Property="FontSize" Value="{StaticResource InfoTipFontSize}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- A setting's name with its InfoTip beside it. -->
+    <Style Selector="StackPanel.heading">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="{StaticResource HeadingSpacing}" />
+    </Style>
+
     <!-- A heading over a group of settings, such as Compression or Output. -->
     <Style Selector="TextBlock.sectionTitle">
         <Setter Property="FontSize" Value="{StaticResource SectionTitleFontSize}" />

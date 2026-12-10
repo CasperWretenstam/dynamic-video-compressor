@@ -2,21 +2,23 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Dvc.Desktop.ViewModels"
              xmlns:services="using:Dvc.Desktop.Services"
+             xmlns:controls="using:Dvc.Desktop.Controls"
              x:Class="Dvc.Desktop.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
 
     <ScrollViewer>
         <StackPanel Margin="{StaticResource PagePadding}" Spacing="16">
-            <StackPanel Spacing="4">
+            <StackPanel Classes="heading">
                 <TextBlock Classes="title" Text="Settings" />
-                <TextBlock Classes="secondary"
-                           Text="Changes apply to every video that hasn't started compressing yet."
-                           TextWrapping="Wrap" />
+                <controls:InfoTip Text="Changes apply to every video that hasn't started compressing yet, including ones already waiting. The video being compressed keeps the settings it started with." />
             </StackPanel>
 
             <!-- Compression: the method, the setting it uses, then what
                  applies to both. -->
-            <TextBlock Classes="sectionTitle" Text="Compression" />
+            <StackPanel Classes="heading">
+                <TextBlock Classes="sectionTitle" Text="Compression" />
+                <controls:InfoTip Text="File size aims for a size and lands just under it, for fitting an upload limit. Quality holds a quality level and lets the size follow the video. Switching keeps the other method's setting." />
+            </StackPanel>
 
             <!-- The method switch: one of the two is always picked. -->
             <Grid ColumnDefinitions="*,*">
@@ -32,7 +34,10 @@
             </Grid>
 
             <StackPanel Spacing="4" IsVisible="{Binding IsFileSizeMethod}">
-                <TextBlock Classes="title" Text="File size" />
+                <StackPanel Classes="heading">
+                    <TextBlock Classes="title" Text="File size" />
+                    <controls:InfoTip Text="Encodes in two passes to land just under this size. The quality then depends on how long and how complex the video is: a lower resolution often looks better than a high one squeezed into the same size. A size too small for a video's length makes that video fail, saying so." />
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}">
                     <NumericUpDown Width="140"
                                    Value="{Binding TargetSizeMb}"
@@ -42,9 +47,6 @@
                                    FormatString="0.##" />
                     <TextBlock VerticalAlignment="Center" Text="MB" />
                 </StackPanel>
-                <TextBlock Classes="secondary"
-                           Text="Encodes in two passes to land just under this size. The quality then depends on how long and how complex the video is."
-                           TextWrapping="Wrap" />
             </StackPanel>
 
             <StackPanel Spacing="4" IsVisible="{Binding IsQualityMethod}">
@@ -58,34 +60,34 @@
             </StackPanel>
 
             <StackPanel Spacing="4">
-                <TextBlock Classes="title" Text="Resolution" />
+                <StackPanel Classes="heading">
+                    <TextBlock Classes="title" Text="Resolution" />
+                    <controls:InfoTip Text="A limit, never a target: a smaller video keeps its own resolution, so nothing is upscaled. It sets the short side, so portrait videos work the same way. Original keeps the source's, however large." />
+                </StackPanel>
                 <ComboBox HorizontalAlignment="Stretch"
                           ItemsSource="{Binding ResolutionOptions}"
                           SelectedItem="{Binding SelectedResolution}" />
-                <TextBlock Classes="secondary"
-                           Text="Never upscales: a smaller video keeps its own resolution."
-                           TextWrapping="Wrap" />
             </StackPanel>
 
             <StackPanel Spacing="4">
-                <TextBlock Classes="title" Text="Framerate" />
+                <StackPanel Classes="heading">
+                    <TextBlock Classes="title" Text="Framerate" />
+                    <controls:InfoTip Text="A limit, never a target: a slower video keeps its own framerate, so no frames are added. Original keeps the source's, however high." />
+                </StackPanel>
                 <ComboBox HorizontalAlignment="Stretch"
                           ItemsSource="{Binding FramerateOptions}"
                           SelectedItem="{Binding SelectedFramerate}" />
-                <TextBlock Classes="secondary"
-                           Text="Never raised: a slower video keeps its own framerate."
-                           TextWrapping="Wrap" />
             </StackPanel>
 
             <Expander Header="Advanced" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="4">
-                    <TextBlock Classes="title" Text="Encoder preset" />
+                    <StackPanel Classes="heading">
+                        <TextBlock Classes="title" Text="Encoder preset" />
+                        <controls:InfoTip Text="{Binding SelectedPreset.Description, StringFormat='How hard the encoder works. Slower presets give smaller files at the same quality, or better quality at the same size. This one: {0}'}" />
+                    </StackPanel>
                     <ComboBox HorizontalAlignment="Stretch"
                               ItemsSource="{Binding PresetOptions}"
                               SelectedItem="{Binding SelectedPreset}" />
-                    <TextBlock Classes="secondary"
-                               Text="{Binding SelectedPreset.Description}"
-                               TextWrapping="Wrap" />
                 </StackPanel>
             </Expander>
 
@@ -114,13 +116,13 @@
             </StackPanel>
 
             <StackPanel Spacing="4">
-                <TextBlock Classes="title" Text="Original videos" />
+                <StackPanel Classes="heading">
+                    <TextBlock Classes="title" Text="Original videos" />
+                    <controls:InfoTip Text="An original is kept if its compression fails or is stopped, if the compressed video isn't smaller, or if its drive has no Recycle Bin, such as a network drive or USB stick. A recycled original can be restored from the Recycle Bin." />
+                </StackPanel>
                 <CheckBox IsChecked="{Binding RecycleOriginals}">
                     <TextBlock Text="Move to the Recycle Bin once compressed" TextWrapping="Wrap" />
                 </CheckBox>
-                <TextBlock Classes="secondary"
-                           Text="An original is kept if its compression fails or is stopped, if the compressed video isn't smaller, or if its drive has no Recycle Bin."
-                           TextWrapping="Wrap" />
             </StackPanel>
 
             <Button Content="Reset to defaults"

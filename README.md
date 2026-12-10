@@ -220,6 +220,8 @@ While a video is being compressed, the unfinished output is a `clip.<random lett
 
 The settings panel on the right (**Settings** in the toolbar shows or hides it) sets how every video is compressed and where it's saved. A change applies to each video that hasn't started compressing yet, including ones already waiting; the video being compressed keeps the settings it started with.
 
+The **i** beside a setting explains it: hover over it, click it, or reach it with Tab.
+
 **Compression** starts with the method, **File size** or **Quality**, and shows only that method's setting:
 
 - **File size** aims for a size in MB and lands just under it, encoding in two passes. The quality then depends on how long and how complex the video is. Use it to fit an upload limit.
@@ -234,7 +236,7 @@ Switching method keeps the other one's setting, so switching back brings it back
 | Quality (Quality method) | Smaller size, Balanced or Higher quality, each described in the panel | Balanced |
 | Resolution | Original, or up to 4K, 1440p, 1080p, 720p, 480p or 360p (the short side, so portrait videos work the same way) | Up to 1080p |
 | Framerate | Original, or up to 60, 30 or 24fps | Up to 30fps |
-| Encoder preset (under **Advanced**) | libx264's presets, from `ultrafast` to `placebo`, each described in the panel. Slower presets give smaller files at the same quality | `slow` |
+| Encoder preset (under **Advanced**) | libx264's presets, from `ultrafast` to `placebo`, the one picked described behind its **i**. Slower presets give smaller files at the same quality | `slow` |
 | Save to (under **Output**) | Any folder (see "Where output goes") | `Videos\Dynamic Video Compressor` |
 | Original videos (under **Output**) | Kept, or moved to the Recycle Bin once compressed | Kept |
 
