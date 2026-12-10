@@ -51,14 +51,22 @@ public sealed class SettingsStore
     /// </summary>
     public CompressionSettings Current { get; private set; }
 
+    /// <summary>Raised after the settings in effect (<c>Current</c>) change, on the thread that changed them.</summary>
+    public event EventHandler? Changed;
+
     /// <summary>
-    /// Makes <c>settings</c> the settings in effect and writes them to the
-    /// file. A failed write is logged, and the settings still apply until
-    /// the app closes.
+    /// Makes <c>settings</c> the settings in effect, raising <c>Changed</c>
+    /// if they differ, and writes them to the file. A failed write is
+    /// logged, and the settings still apply until the app closes.
     /// </summary>
     public void Update(CompressionSettings settings)
     {
+        var changed = settings != Current;
         Current = settings;
+        if (changed)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
 
         try
         {

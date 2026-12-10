@@ -68,7 +68,35 @@ public partial class QueueItemViewModel(string inputPath) : ObservableObject
     /// an encode aiming for a file size was redone to fit. Null before then.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlanDetails))]
     public partial string? EncodeSettings { get; set; }
+
+    /// <summary>
+    /// Roughly how large the video comes out with the current settings, such
+    /// as "Under 10.0 MB" or "At most 48.3 MB" (<c>DisplayText.Estimate</c>).
+    /// Set while the video waits or is being compressed, once it's probed.
+    /// Null when there's nothing to go on, and once it's done.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlanDetails))]
+    public partial string? Estimate { get; set; }
+
+    /// <summary>
+    /// Why the video can't be compressed with the current settings, such as
+    /// a file size too small for its length, found while it waits. It still
+    /// waits, so changing the settings can fix it. Null when there's no
+    /// problem.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? PlanProblem { get; set; }
+
+    /// <summary>
+    /// The encode settings (<c>EncodeSettings</c>) and the size estimate
+    /// (<c>Estimate</c>) on one line, such as "CRF 22 (720p) · At most
+    /// 48.3 MB". Null when there's neither.
+    /// </summary>
+    public string? PlanDetails =>
+        string.Join(" · ", new[] { EncodeSettings, Estimate }.OfType<string>()) is { Length: > 0 } details ? details : null;
 
     /// <summary>
     /// How the compressed video's size compares with the original's, such as

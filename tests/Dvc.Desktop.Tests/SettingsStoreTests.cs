@@ -235,4 +235,17 @@ public class SettingsStoreTests : IDisposable
 
         Assert.Equal(folder, CreateStore().Current.OutputFolder);
     }
+
+    [Fact]
+    public void Update_RaisesChangedOnlyWhenTheSettingsDiffer()
+    {
+        var store = CreateStore();
+        var raised = 0;
+        store.Changed += (_, _) => raised++;
+
+        store.Update(store.Current);
+        store.Update(store.Current with { EncoderPreset = "fast" });
+
+        Assert.Equal(1, raised);
+    }
 }

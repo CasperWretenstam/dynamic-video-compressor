@@ -1,6 +1,7 @@
 using System.Globalization;
 using Dvc.Core.Compression;
 using Dvc.Core.Definitions;
+using Dvc.Desktop.Services;
 
 namespace Dvc.Desktop.ViewModels;
 
@@ -111,6 +112,18 @@ public static class DisplayText
             _ => resolution,
         };
     }
+
+    /// <summary>
+    /// An output size estimate as a short phrase: "Under 10.0 MB" for a file
+    /// size, "About 6.2 MB" when the source's own bitrate keeps it below
+    /// that, or "At most 48.3 MB" for a quality tier's limit.
+    /// </summary>
+    public static string Estimate(SizeEstimate estimate) => estimate.Kind switch
+    {
+        SizeEstimateKind.UnderTarget => $"Under {FileSize(estimate.SizeBytes)}",
+        SizeEstimateKind.AtSourceBitrate => $"About {FileSize(estimate.SizeBytes)}",
+        _ => $"At most {FileSize(estimate.SizeBytes)}",
+    };
 
     /// <summary>
     /// How the compressed video's size compares with the original's, such as
