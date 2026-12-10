@@ -50,7 +50,8 @@ Running the API and managing its database migrations: see "Commands" in `src/Dvc
 
 - `main` is the only long-lived branch and always builds and passes tests.
 - Each change goes on a short-lived branch named `<type>/<short-description>` (`feat/job-priority`, `fix/delete-race`), squash-merged into `main` so it lands as one commit, then deleted.
-- Commit messages, including squash-merge titles, follow Conventional Commits: `type(scope): summary`, e.g. `feat(api): add job priority`.
+- The exception is a PR that works through a whole milestone: it holds one commit per issue, each ending with `Closes #N`, and is rebase-merged so each issue lands on `main` as its own commit. CI only tests the PR's last commit, so each commit is built and tested locally before the next is made.
+- Commit messages, including squash-merge titles and each commit of a rebase-merged PR, follow Conventional Commits: `type(scope): summary`, e.g. `feat(api): add job priority`.
   - Types: `feat`, `fix`, `refactor`, `docs`, `test`, `build` (build system, dependencies), `chore`.
   - Scopes: `api`, `core`, `desktop`, `scripts`, `docker`. Leave the scope out for repo-wide changes.
   - A breaking change to the HTTP API is marked with `!` (`feat(api)!: …`) and ships as a new `/v2` route group (see "Request lifecycle" in `src/Dvc.Api/CLAUDE.md`).
