@@ -38,7 +38,7 @@ public class SettingsStoreTests : IDisposable
             MaxShortSide = null,
             MaxFps = 60,
             EncoderPreset = "veryfast",
-            AimForFileSize = true,
+            Method = CompressionMethod.Quality,
             TargetSizeMb = 9.5m,
             OutputFolder = _folder.Path,
             RecycleOriginals = true,
@@ -56,7 +56,9 @@ public class SettingsStoreTests : IDisposable
         CreateStore().Update(CompressionSettings.Default with { MaxShortSide = null });
 
         var json = File.ReadAllText(FilePath);
+        Assert.Contains("\"method\": \"fileSize\"", json);
         Assert.Contains("\"quality\": \"Balanced\"", json);
+        Assert.DoesNotContain("aimForFileSize", json, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("\"maxShortSide\": null", json);
         Assert.Contains("\"outputFolder\": null", json);
         Assert.Contains("\"recycleOriginals\": false", json);
@@ -98,6 +100,7 @@ public class SettingsStoreTests : IDisposable
               "maxShortSide": 1234,
               "maxFps": 60,
               "encoderPreset": "veryfast",
+              "method": "smallest",
               "aimForFileSize": "yes",
               "targetSizeMb": -5,
               "recycleOriginals": 1
@@ -110,9 +113,48 @@ public class SettingsStoreTests : IDisposable
         Assert.Equal(CompressionSettings.Default.MaxShortSide, settings.MaxShortSide);
         Assert.Equal(60, settings.MaxFps);
         Assert.Equal("veryfast", settings.EncoderPreset);
-        Assert.Equal(CompressionSettings.Default.AimForFileSize, settings.AimForFileSize);
+        Assert.Equal(CompressionSettings.Default.Method, settings.Method);
         Assert.Equal(CompressionSettings.Default.TargetSizeMb, settings.TargetSizeMb);
         Assert.Equal(CompressionSettings.Default.RecycleOriginals, settings.RecycleOriginals);
+    }
+
+    [Theory]
+    [InlineData("\"fileSize\"", CompressionMethod.FileSize)]
+    [InlineData("\"quality\"", CompressionMethod.Quality)]
+    [InlineData("\"Quality\"", CompressionMethod.Quality)]
+    public void TheMethod_IsReadByName(string value, CompressionMethod expected)
+    {
+        WriteFile($$"""{ "method": {{value}} }""");
+
+        Assert.Equal(expected, CreateStore().Current.Method);
+    }
+
+    [Theory]
+    [InlineData("true", CompressionMethod.FileSize)]
+    [InlineData("false", CompressionMethod.Quality)]
+    public void AnEarlierVersionsFileSizeCheckBox_GivesTheSameMethod(string aimForFileSize, CompressionMethod expected)
+    {
+        // Earlier versions stored the method as a check box, and always
+        // wrote it, so a file from one has it whatever the user chose.
+        WriteFile($$"""{ "quality": "HigherQuality", "aimForFileSize": {{aimForFileSize}}, "targetSizeMb": 25 }""");
+
+        var settings = CreateStore().Current;
+
+        Assert.Equal(expected, settings.Method);
+        Assert.Equal("HigherQuality", settings.Quality);
+        Assert.Equal(25, settings.TargetSizeMb);
+    }
+
+    [Theory]
+    [InlineData("\"quality\"", "true", CompressionMethod.Quality)]
+    [InlineData("\"bogus\"", "false", CompressionMethod.Quality)]
+    [InlineData("\"0\"", "false", CompressionMethod.Quality)]
+    [InlineData("1", "true", CompressionMethod.FileSize)]
+    public void TheMethod_WinsOverTheCheckBoxUnlessItsInvalid(string method, string aimForFileSize, CompressionMethod expected)
+    {
+        WriteFile($$"""{ "method": {{method}}, "aimForFileSize": {{aimForFileSize}} }""");
+
+        Assert.Equal(expected, CreateStore().Current.Method);
     }
 
     [Fact]

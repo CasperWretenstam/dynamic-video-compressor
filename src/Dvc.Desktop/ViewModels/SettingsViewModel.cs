@@ -74,7 +74,7 @@ public partial class SettingsViewModel : ObservableObject
             new SettingOption<string>(preset.Key, preset.Key, preset.Value)),
     ];
 
-    /// <summary>The quality tier picked. Not used while aiming for a file size (<c>AimForFileSize</c>).</summary>
+    /// <summary>The quality tier picked, used when the method (<c>Method</c>) is Quality.</summary>
     [ObservableProperty]
     public partial SettingOption<string>? SelectedQuality { get; set; }
 
@@ -91,16 +91,51 @@ public partial class SettingsViewModel : ObservableObject
     public partial SettingOption<string>? SelectedPreset { get; set; }
 
     /// <summary>
-    /// Whether to aim for a file size (<c>TargetSizeMb</c>) instead of a
-    /// quality tier (<c>SelectedQuality</c>).
+    /// Whether to aim for a file size (<c>TargetSizeMb</c>) or encode at a
+    /// quality tier (<c>SelectedQuality</c>). Only that method's settings are
+    /// shown; the other's are kept for switching back.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsQualityEnabled))]
-    public partial bool AimForFileSize { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsFileSizeMethod), nameof(IsQualityMethod))]
+    public partial CompressionMethod Method { get; set; }
 
     /// <summary>
-    /// The file size to aim for, in MB. Null while the box is empty; the
-    /// last valid size stays in effect until a new one is entered.
+    /// Whether the method (<c>Method</c>) is File size. Setting it to true
+    /// switches to that method; setting it to false does nothing, so a pair
+    /// of option buttons can bind to this and <c>IsQualityMethod</c>.
+    /// </summary>
+    public bool IsFileSizeMethod
+    {
+        get => Method == CompressionMethod.FileSize;
+        set
+        {
+            if (value)
+            {
+                Method = CompressionMethod.FileSize;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the method (<c>Method</c>) is Quality. Setting it to true
+    /// switches to that method; setting it to false does nothing.
+    /// </summary>
+    public bool IsQualityMethod
+    {
+        get => Method == CompressionMethod.Quality;
+        set
+        {
+            if (value)
+            {
+                Method = CompressionMethod.Quality;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The file size to aim for, in MB, used when the method (<c>Method</c>)
+    /// is File size. Null while the box is empty; the last valid size stays
+    /// in effect until a new one is entered.
     /// </summary>
     [ObservableProperty]
     public partial decimal? TargetSizeMb { get; set; }
@@ -111,9 +146,6 @@ public partial class SettingsViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     public partial bool RecycleOriginals { get; set; }
-
-    /// <summary>Whether the quality tier applies, which it doesn't while aiming for a file size.</summary>
-    public bool IsQualityEnabled => !AimForFileSize;
 
     /// <summary>
     /// The full path of the folder compressed videos are saved in: the one
@@ -203,7 +235,7 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnSelectedPresetChanged(SettingOption<string>? value) => Save();
 
-    partial void OnAimForFileSizeChanged(bool value) => Save();
+    partial void OnMethodChanged(CompressionMethod value) => Save();
 
     partial void OnTargetSizeMbChanged(decimal? value) => Save();
 
@@ -220,7 +252,7 @@ public partial class SettingsViewModel : ObservableObject
             SelectedResolution = Find(ResolutionOptions, settings.MaxShortSide, defaults.MaxShortSide);
             SelectedFramerate = Find(FramerateOptions, settings.MaxFps, defaults.MaxFps);
             SelectedPreset = Find(PresetOptions, settings.EncoderPreset, defaults.EncoderPreset);
-            AimForFileSize = settings.AimForFileSize;
+            Method = settings.Method;
             TargetSizeMb = settings.TargetSizeMb;
             RecycleOriginals = settings.RecycleOriginals;
         }
@@ -247,7 +279,7 @@ public partial class SettingsViewModel : ObservableObject
             MaxShortSide = SelectedResolution is { } resolution ? resolution.Value : current.MaxShortSide,
             MaxFps = SelectedFramerate is { } framerate ? framerate.Value : current.MaxFps,
             EncoderPreset = SelectedPreset?.Value ?? current.EncoderPreset,
-            AimForFileSize = AimForFileSize,
+            Method = Method,
             TargetSizeMb = TargetSizeMb is { } size && CompressionSettings.IsValidTargetSizeMb(size)
                 ? size
                 : current.TargetSizeMb,

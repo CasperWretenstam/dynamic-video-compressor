@@ -67,6 +67,29 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
+    <!-- One option of a switch between a few choices laid side by side,
+         such as the compression method: drawn as a toggle button, picked
+         ones highlighted, with the outer corners rounded only at the ends
+         (first, last). -->
+    <Style Selector="RadioButton.segment">
+        <Setter Property="Theme" Value="{StaticResource {x:Type ToggleButton}}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="RadioButton.segment.first">
+        <Setter Property="CornerRadius" Value="{StaticResource SegmentFirstCornerRadius}" />
+    </Style>
+    <Style Selector="RadioButton.segment.last">
+        <Setter Property="CornerRadius" Value="{StaticResource SegmentLastCornerRadius}" />
+    </Style>
+
+    <!-- A heading over a group of settings, such as Compression or Output. -->
+    <Style Selector="TextBlock.sectionTitle">
+        <Setter Property="FontSize" Value="{StaticResource SectionTitleFontSize}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
     <Style Selector="TextBlock.title">
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>

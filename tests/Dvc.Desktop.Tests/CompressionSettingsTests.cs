@@ -6,13 +6,15 @@ namespace Dvc.Desktop.Tests;
 public class CompressionSettingsTests
 {
     [Fact]
-    public void Default_MatchesTheServicesShippedDefaults()
+    public void Default_AimsFor10MbCappedAt1080p30()
     {
         var request = CompressionSettings.Default.CreateRequest("Videos/clip.mov");
 
+        Assert.Equal(CompressionMethod.FileSize, CompressionSettings.Default.Method);
         Assert.Equal("Videos/clip.mov", request.InputPath);
-        Assert.Equal("Balanced", request.QualityPreference);
-        Assert.Null(request.TargetSizeBytes);
+        Assert.Null(request.QualityPreference);
+        Assert.Equal(10 * 1024 * 1024, request.TargetSizeBytes);
+        Assert.Equal("Balanced", CompressionSettings.Default.Quality);
         Assert.Null(request.ShortSide);
         Assert.Null(request.Fps);
         Assert.Equal(1080, request.DefaultMaxShortSide);
@@ -27,7 +29,9 @@ public class CompressionSettingsTests
     [InlineData(QualityPreferenceDefinitions.HigherQuality)]
     public void CreateRequest_UsesTheQualityTier(string quality)
     {
-        var request = (CompressionSettings.Default with { Quality = quality }).CreateRequest("clip.mov");
+        var settings = CompressionSettings.Default with { Method = CompressionMethod.Quality, Quality = quality };
+
+        var request = settings.CreateRequest("clip.mov");
 
         Assert.Equal(quality, request.QualityPreference);
         Assert.Null(request.TargetSizeBytes);
@@ -68,7 +72,7 @@ public class CompressionSettingsTests
     [Fact]
     public void CreateRequest_AimingForAFileSize_SendsBytesInsteadOfAQualityTier()
     {
-        var settings = CompressionSettings.Default with { AimForFileSize = true, TargetSizeMb = 9.5m };
+        var settings = CompressionSettings.Default with { Method = CompressionMethod.FileSize, TargetSizeMb = 9.5m };
 
         var request = settings.CreateRequest("clip.mov");
 
@@ -78,9 +82,9 @@ public class CompressionSettingsTests
     }
 
     [Fact]
-    public void CreateRequest_NotAimingForAFileSize_IgnoresTheSize()
+    public void CreateRequest_AtAQualityTier_IgnoresTheSize()
     {
-        var settings = CompressionSettings.Default with { AimForFileSize = false, TargetSizeMb = 9.5m };
+        var settings = CompressionSettings.Default with { Method = CompressionMethod.Quality, TargetSizeMb = 9.5m };
 
         Assert.Null(settings.CreateRequest("clip.mov").TargetSizeBytes);
     }

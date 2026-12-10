@@ -4,13 +4,22 @@ using Dvc.Core.Definitions;
 
 namespace Dvc.Desktop.Services;
 
+/// <summary>How a video's compression is driven: by a file size to land under, or by a quality to hold.</summary>
+public enum CompressionMethod
+{
+    /// <summary>Aims for a file size (<c>CompressionSettings.TargetSizeMb</c>), encoded in two passes.</summary>
+    FileSize,
+
+    /// <summary>Holds a quality tier (<c>CompressionSettings.Quality</c>), letting the size follow the video.</summary>
+    Quality,
+}
+
 /// <summary>
 /// The settings the user chose for compressing videos, applied to every
 /// video in the queue as it starts: how each is encoded, where it's saved,
-/// and whether its original is kept. The encoding defaults match the HTTP
-/// service's default settings: the Balanced quality tier, the source's
-/// resolution and framerate capped at a 1080-pixel short side and 30fps, and
-/// the slow encoder preset.
+/// and whether its original is kept. By default a video aims for 10 MB,
+/// with the source's resolution and framerate capped at a 1080-pixel short
+/// side and 30fps, and the slow encoder preset.
 /// </summary>
 public sealed record CompressionSettings
 {
@@ -43,9 +52,16 @@ public sealed record CompressionSettings
     public const long BytesPerMb = 1024 * 1024;
 
     /// <summary>
+    /// Whether to aim for a file size (<c>TargetSizeMb</c>) or encode at a
+    /// quality tier (<c>Quality</c>).
+    /// </summary>
+    public CompressionMethod Method { get; init; } = CompressionMethod.FileSize;
+
+    /// <summary>
     /// The quality tier to encode at, one of the accepted tiers
-    /// (<c>QualityPreferenceDefinitions.Tiers</c>). Not used while aiming for
-    /// a file size (<c>AimForFileSize</c>).
+    /// (<c>QualityPreferenceDefinitions.Tiers</c>), when the method
+    /// (<c>Method</c>) is Quality. Kept while aiming for a file size, so
+    /// switching back brings it back.
     /// </summary>
     public string Quality { get; init; } = QualityPreferenceDefinitions.Default;
 
@@ -70,17 +86,11 @@ public sealed record CompressionSettings
     public string EncoderPreset { get; init; } = EncoderPresetDefinitions.Default;
 
     /// <summary>
-    /// Whether to aim for a file size (<c>TargetSizeMb</c>) instead of
-    /// encoding at a quality tier (<c>Quality</c>).
+    /// The file size to aim for, in MB of 1024 × 1024 bytes, when the method
+    /// (<c>Method</c>) is File size. Kept while encoding at a quality tier, so
+    /// switching back brings back the last size.
     /// </summary>
-    public bool AimForFileSize { get; init; }
-
-    /// <summary>
-    /// The file size to aim for, in MB of 1024 × 1024 bytes, when aiming for
-    /// one (<c>AimForFileSize</c>). Kept while not aiming for one, so turning
-    /// it back on brings back the last size.
-    /// </summary>
-    public decimal TargetSizeMb { get; init; } = 25;
+    public decimal TargetSizeMb { get; init; } = 10;
 
     /// <summary>The file size to aim for (<c>TargetSizeMb</c>), in bytes.</summary>
     [JsonIgnore]
@@ -110,8 +120,8 @@ public sealed record CompressionSettings
     public CompressionRequest CreateRequest(string inputPath) => new()
     {
         InputPath = inputPath,
-        QualityPreference = AimForFileSize ? null : Quality,
-        TargetSizeBytes = AimForFileSize ? TargetSizeBytes : null,
+        QualityPreference = Method == CompressionMethod.Quality ? Quality : null,
+        TargetSizeBytes = Method == CompressionMethod.FileSize ? TargetSizeBytes : null,
         EncoderPreset = EncoderPreset,
         // Two passes land closer to the size; it only affects encodes aiming
         // for a file size.
