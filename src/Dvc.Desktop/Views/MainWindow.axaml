@@ -5,53 +5,12 @@
         x:Class="Dvc.Desktop.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Dynamic Video Compressor"
-        Width="900" Height="600"
-        MinWidth="720" MinHeight="420"
+        Width="1100" Height="720"
+        MinWidth="820" MinHeight="480"
         WindowStartupLocation="CenterScreen"
         DragDrop.AllowDrop="{Binding IsFfmpegReady}">
 
     <DockPanel>
-        <!-- Toolbar -->
-        <Border Classes="bar" DockPanel.Dock="Top">
-            <DockPanel>
-                <ToggleButton DockPanel.Dock="Right"
-                              Content="Settings"
-                              IsChecked="{Binding IsSettingsOpen}" />
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}">
-                    <Button Classes="accent"
-                            Content="Add videos"
-                            Command="{Binding Queue.AddVideosCommand}" />
-                    <Button Content="Add folder"
-                            ToolTip.Tip="Add every video in a folder and its subfolders"
-                            Command="{Binding Queue.AddFolderCommand}" />
-                    <!-- One of Start, Pause and Resume shows at a time. -->
-                    <Button Content="Start"
-                            ToolTip.Tip="Compress the waiting videos, one at a time"
-                            IsVisible="{Binding !Queue.IsRunning}"
-                            Command="{Binding Queue.StartCommand}" />
-                    <Button Content="Pause"
-                            ToolTip.Tip="Finish the current video, then stop"
-                            Command="{Binding Queue.PauseCommand}">
-                        <Button.IsVisible>
-                            <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                <Binding Path="Queue.IsRunning" />
-                                <Binding Path="!Queue.IsPausing" />
-                            </MultiBinding>
-                        </Button.IsVisible>
-                    </Button>
-                    <Button Content="Resume"
-                            ToolTip.Tip="Carry on with the next video after this one"
-                            IsVisible="{Binding Queue.IsPausing}"
-                            Command="{Binding Queue.ResumeCommand}" />
-                    <Button Content="Stop now"
-                            ToolTip.Tip="Stop the current video straight away. It stays first in the queue."
-                            Command="{Binding Queue.StopNowCommand}" />
-                    <Button Content="Clear finished"
-                            Command="{Binding Queue.ClearFinishedCommand}" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
         <!-- Status bar -->
         <Border Classes="bar" DockPanel.Dock="Bottom">
             <DockPanel>
@@ -74,19 +33,10 @@
             </DockPanel>
         </Border>
 
-        <!-- Settings, beside the queue -->
-        <Border Classes="panel"
-                DockPanel.Dock="Right"
-                Width="300"
-                IsVisible="{Binding IsSettingsOpen}">
-            <views:SettingsView DataContext="{Binding Settings}" />
-        </Border>
-
-        <DockPanel Margin="{StaticResource PagePadding}">
+        <!-- Messages about the whole app, above the tabs. -->
+        <StackPanel DockPanel.Dock="Top">
             <!-- A newer release, downloaded and ready to install. -->
-            <Border Classes="info"
-                    DockPanel.Dock="Top"
-                    Margin="0,0,0,12"
+            <Border Classes="info banner"
                     IsVisible="{Binding UpdateMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <TextBlock Text="{Binding UpdateMessage}"
@@ -100,30 +50,110 @@
             </Border>
 
             <!-- Until ffmpeg is ready: the check running, or what's missing. -->
-            <Border Classes="warning"
-                    DockPanel.Dock="Top"
-                    Margin="0,0,0,12"
+            <Border Classes="warning banner"
                     IsVisible="{Binding !IsFfmpegReady}">
                 <SelectableTextBlock Text="{Binding Status}" TextWrapping="Wrap" />
             </Border>
+        </StackPanel>
 
-            <!-- Files skipped when adding videos. -->
-            <Border Classes="warning"
-                    DockPanel.Dock="Top"
-                    Margin="0,0,0,12"
-                    IsVisible="{Binding Queue.Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <TextBlock Text="{Binding Queue.Notice}"
-                               TextWrapping="Wrap"
-                               VerticalAlignment="Center" />
-                    <Button Grid.Column="1"
-                            Content="Dismiss"
-                            Command="{Binding Queue.DismissNoticeCommand}" />
+        <TabControl Classes="main">
+            <TabItem Header="Compress">
+                <!-- The queue, a splitter to resize the settings by, and the
+                     settings. The settings column is sized in code-behind,
+                     since it gives its width up while the panel is hidden. -->
+                <Grid x:Name="CompressLayout">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="{StaticResource QueueMinWidth}" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="{StaticResource SettingsPanelWidth}"
+                                          MinWidth="{StaticResource SettingsPanelMinWidth}"
+                                          MaxWidth="{StaticResource SettingsPanelMaxWidth}" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <!-- Toolbar, in groups: adding videos, running the
+                             queue, tidying it, and the settings toggle. -->
+                        <Border Classes="bar" DockPanel.Dock="Top">
+                            <DockPanel>
+                                <ToggleButton DockPanel.Dock="Right"
+                                              Content="Settings"
+                                              IsChecked="{Binding IsSettingsOpen}" />
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource ControlSpacing}">
+                                    <Button Classes="accent"
+                                            Content="Add videos"
+                                            Command="{Binding Queue.AddVideosCommand}" />
+                                    <Button Content="Add folder"
+                                            ToolTip.Tip="Add every video in a folder and its subfolders"
+                                            Command="{Binding Queue.AddFolderCommand}" />
+                                    <Border Classes="toolbarSeparator" />
+                                    <!-- One of Start, Pause and Resume shows at a time. -->
+                                    <Button Content="Start"
+                                            ToolTip.Tip="Compress the waiting videos, one at a time"
+                                            IsVisible="{Binding !Queue.IsRunning}"
+                                            Command="{Binding Queue.StartCommand}" />
+                                    <Button Content="Pause"
+                                            ToolTip.Tip="Finish the current video, then stop"
+                                            Command="{Binding Queue.PauseCommand}">
+                                        <Button.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding Path="Queue.IsRunning" />
+                                                <Binding Path="!Queue.IsPausing" />
+                                            </MultiBinding>
+                                        </Button.IsVisible>
+                                    </Button>
+                                    <Button Content="Resume"
+                                            ToolTip.Tip="Carry on with the next video after this one"
+                                            IsVisible="{Binding Queue.IsPausing}"
+                                            Command="{Binding Queue.ResumeCommand}" />
+                                    <Button Content="Stop now"
+                                            ToolTip.Tip="Stop the current video straight away. It stays first in the queue."
+                                            Command="{Binding Queue.StopNowCommand}" />
+                                    <Border Classes="toolbarSeparator" />
+                                    <Button Content="Clear finished"
+                                            ToolTip.Tip="Remove done and failed videos from the list. Their files stay where they are."
+                                            Command="{Binding Queue.ClearFinishedCommand}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <DockPanel Margin="{StaticResource PagePadding}">
+                            <!-- Files skipped when adding videos. -->
+                            <Border Classes="warning"
+                                    DockPanel.Dock="Top"
+                                    Margin="0,0,0,12"
+                                    IsVisible="{Binding Queue.Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock Text="{Binding Queue.Notice}"
+                                               TextWrapping="Wrap"
+                                               VerticalAlignment="Center" />
+                                    <Button Grid.Column="1"
+                                            Content="Dismiss"
+                                            Command="{Binding Queue.DismissNoticeCommand}" />
+                                </Grid>
+                            </Border>
+
+                            <views:QueueView DataContext="{Binding Queue}" />
+                        </DockPanel>
+                    </DockPanel>
+
+                    <GridSplitter Grid.Column="1"
+                                  Classes="panelSplitter"
+                                  ResizeDirection="Columns"
+                                  IsVisible="{Binding IsSettingsOpen}" />
+
+                    <Border x:Name="SettingsPanel"
+                            Grid.Column="2"
+                            Classes="panel"
+                            IsVisible="{Binding IsSettingsOpen}">
+                        <views:SettingsView DataContext="{Binding Settings}" />
+                    </Border>
                 </Grid>
-            </Border>
+            </TabItem>
 
-            <views:QueueView DataContext="{Binding Queue}" />
-        </DockPanel>
+            <!-- Reviewing recorded clips, which arrives in a later version.
+                 The tab is there so the window's structure doesn't change
+                 again then. -->
+            <TabItem Header="Clips" IsVisible="False" />
+        </TabControl>
     </DockPanel>
 
 </Window>

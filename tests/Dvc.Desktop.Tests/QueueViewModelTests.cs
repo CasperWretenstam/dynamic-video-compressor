@@ -1176,4 +1176,80 @@ public class QueueViewModelTests : IDisposable
         Assert.Equal(QueueItemStatus.Waiting, Item(queue, clip).Status);
         Assert.Equal("CRF 23 (1080p) · At most 9.7 MB", Item(queue, clip).PlanDetails);
     }
+
+    [Fact]
+    public void RemoveSelected_RemovesTheSelectedVideoAndSelectsTheOneInItsPlace()
+    {
+        var (first, second, third) = (_sources.File("a.mov"), _sources.File("b.mov"), _sources.File("c.mov"));
+        var queue = CreateQueue();
+        queue.AddVideos([first, second, third]);
+        Assert.False(queue.RemoveSelectedCommand.CanExecute(null));
+
+        queue.SelectedItem = Item(queue, second);
+        Assert.True(queue.RemoveSelectedCommand.CanExecute(null));
+        queue.RemoveSelectedCommand.Execute(null);
+
+        Assert.Equal([first, third], queue.Items.Select(item => item.InputPath));
+        Assert.Equal(Item(queue, third), queue.SelectedItem);
+    }
+
+    [Fact]
+    public void RemovingTheLastVideo_SelectsTheNewLastOne_AndAnEmptyQueueSelectsNothing()
+    {
+        var (first, second) = (_sources.File("a.mov"), _sources.File("b.mov"));
+        var queue = CreateQueue();
+        queue.AddVideos([first, second]);
+
+        queue.SelectedItem = Item(queue, second);
+        queue.RemoveSelectedCommand.Execute(null);
+        Assert.Equal(Item(queue, first), queue.SelectedItem);
+
+        queue.RemoveSelectedCommand.Execute(null);
+        Assert.Null(queue.SelectedItem);
+        Assert.False(queue.RemoveSelectedCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void RemovingAnotherVideo_KeepsTheSelection()
+    {
+        var (first, second) = (_sources.File("a.mov"), _sources.File("b.mov"));
+        var queue = CreateQueue();
+        queue.AddVideos([first, second]);
+        queue.SelectedItem = Item(queue, second);
+
+        queue.RemoveCommand.Execute(Item(queue, first));
+
+        Assert.Equal(Item(queue, second), queue.SelectedItem);
+    }
+
+    [Fact]
+    public async Task RemovingTheSelectedVideoWhileItsCompressed_SelectsTheNextOnceItsStopped()
+    {
+        var (first, second) = (_sources.File("a.mov"), _sources.File("b.mov"));
+        var queue = CreateQueue();
+        _compressionService.HoldEncodes = true;
+        AddAndStart(queue, first, second);
+        queue.SelectedItem = Item(queue, first);
+
+        queue.RemoveSelectedCommand.Execute(null);
+        await Wait.UntilAsync(() => queue.Items.Count == 1);
+
+        Assert.Equal(Item(queue, second), queue.SelectedItem);
+        await queue.StopAsync();
+    }
+
+    [Fact]
+    public async Task ClearFinished_WithAFinishedVideoSelected_SelectsOneThatsLeft()
+    {
+        var (first, second) = (_sources.File("a.mov"), _sources.File("b.mov"));
+        var queue = CreateQueue();
+        AddAndStart(queue, first);
+        await queue.WhenIdleAsync();
+        queue.AddVideos([second]);
+        queue.SelectedItem = Item(queue, first);
+
+        queue.ClearFinishedCommand.Execute(null);
+
+        Assert.Equal(Item(queue, second), queue.SelectedItem);
+    }
 }

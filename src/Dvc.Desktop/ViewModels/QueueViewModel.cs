@@ -119,6 +119,15 @@ public partial class QueueViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsCompressing), nameof(Summary))]
     public partial QueueItemViewModel? CurrentItem { get; set; }
 
+    /// <summary>
+    /// The video selected in the list, whose actions (show in folder, retry,
+    /// remove) are offered, or null if none is. Removing it selects the
+    /// video that took its place, or the new last one.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveSelectedCommand))]
+    public partial QueueItemViewModel? SelectedItem { get; set; }
+
     /// <summary>Whether a video is being compressed now.</summary>
     public bool IsCompressing => CurrentItem is not null;
 
@@ -337,7 +346,20 @@ public partial class QueueViewModel : ObservableObject
         }
         else
         {
-            Items.Remove(item);
+            RemoveItem(item);
+        }
+    }
+
+    private bool CanRemoveSelected() => SelectedItem is not null;
+
+    // The Delete key's command: removes the selected video, as its Remove
+    // button does.
+    [RelayCommand(CanExecute = nameof(CanRemoveSelected))]
+    private void RemoveSelected()
+    {
+        if (SelectedItem is { } item)
+        {
+            Remove(item);
         }
     }
 
@@ -372,7 +394,7 @@ public partial class QueueViewModel : ObservableObject
     {
         foreach (var item in Items.Where(item => item.Status is QueueItemStatus.Done or QueueItemStatus.Failed).ToList())
         {
-            Items.Remove(item);
+            RemoveItem(item);
         }
     }
 
@@ -547,7 +569,7 @@ public partial class QueueViewModel : ObservableObject
             item.Status = QueueItemStatus.Waiting;
             if (_removeCurrentWhenStopped)
             {
-                Items.Remove(item);
+                RemoveItem(item);
             }
             else
             {
@@ -568,6 +590,21 @@ public partial class QueueViewModel : ObservableObject
             item.ClearProgress();
             CurrentItem = null;
             OnQueueChanged();
+        }
+    }
+
+    // Takes a video out of the list. If it was selected, the video that
+    // takes its place is selected instead, or the new last one, so Delete
+    // can be pressed again to carry on removing.
+    private void RemoveItem(QueueItemViewModel item)
+    {
+        var index = Items.IndexOf(item);
+        var wasSelected = SelectedItem == item;
+        Items.Remove(item);
+
+        if (wasSelected)
+        {
+            SelectedItem = Items.Count > 0 ? Items[Math.Min(index, Items.Count - 1)] : null;
         }
     }
 

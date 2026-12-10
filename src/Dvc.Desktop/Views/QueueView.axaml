@@ -14,91 +14,98 @@
             </StackPanel>
         </Border>
 
-        <ScrollViewer IsVisible="{Binding !IsEmpty}">
-            <ItemsControl x:Name="QueueList" ItemsSource="{Binding Items}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Spacing="{StaticResource ControlSpacing}" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
+        <!-- One video is selected at a time, and only the selected card
+             shows its actions, so the list isn't a column of repeated
+             buttons. -->
+        <ListBox x:Name="QueueList"
+                 Classes="queue"
+                 IsVisible="{Binding !IsEmpty}"
+                 ItemsSource="{Binding Items}"
+                 SelectedItem="{Binding SelectedItem}"
+                 SelectionMode="Single">
+            <ListBox.KeyBindings>
+                <KeyBinding Gesture="Delete" Command="{Binding RemoveSelectedCommand}" />
+            </ListBox.KeyBindings>
 
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:QueueItemViewModel">
-                        <Border Classes="card">
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                                <StackPanel Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Classes="title"
-                                               Text="{Binding FileName}"
-                                               TextTrimming="CharacterEllipsis"
-                                               ToolTip.Tip="{Binding InputPath}" />
-                                    <TextBlock Classes="secondary"
-                                               Text="{Binding SourceDetails}"
-                                               TextTrimming="CharacterEllipsis"
-                                               IsVisible="{Binding SourceDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                    <TextBlock Classes="secondary"
-                                               Text="{Binding PlanDetails}"
-                                               ToolTip.Tip="What this video is encoded at with the current settings, and roughly how large it comes out. &quot;At most&quot; is a limit: most videos come out well below it."
-                                               TextTrimming="CharacterEllipsis"
-                                               IsVisible="{Binding PlanDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                    <TextBlock Classes="danger"
-                                               Text="{Binding PlanProblem}"
-                                               TextWrapping="Wrap"
-                                               IsVisible="{Binding PlanProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:QueueItemViewModel">
+                    <Border Classes="card">
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="title"
+                                           Text="{Binding FileName}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding InputPath}" />
+                                <TextBlock Classes="secondary"
+                                           Text="{Binding SourceDetails}"
+                                           TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding SourceDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="secondary"
+                                           Text="{Binding PlanDetails}"
+                                           ToolTip.Tip="What this video is encoded at with the current settings, and roughly how large it comes out. &quot;At most&quot; is a limit: most videos come out well below it."
+                                           TextTrimming="CharacterEllipsis"
+                                           IsVisible="{Binding PlanDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="danger"
+                                           Text="{Binding PlanProblem}"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding PlanProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-                                    <!-- While compressing. The bar has no fixed end until
-                                         progress can be measured. -->
-                                    <Grid ColumnDefinitions="*,Auto"
-                                          ColumnSpacing="12"
-                                          Margin="0,4"
-                                          IsVisible="{Binding IsCompressing}">
-                                        <ProgressBar VerticalAlignment="Center"
-                                                     Maximum="100"
-                                                     Value="{Binding ProgressPercent}"
-                                                     IsIndeterminate="{Binding !IsProgressKnown}" />
-                                        <TextBlock Grid.Column="1"
-                                                   Classes="secondary"
-                                                   VerticalAlignment="Center"
-                                                   Text="{Binding TimeRemaining}" />
-                                    </Grid>
+                                <!-- While compressing. The bar has no fixed end until
+                                     progress can be measured. -->
+                                <Grid ColumnDefinitions="*,Auto"
+                                      ColumnSpacing="12"
+                                      Margin="0,4"
+                                      IsVisible="{Binding IsCompressing}">
+                                    <ProgressBar VerticalAlignment="Center"
+                                                 Maximum="100"
+                                                 Value="{Binding ProgressPercent}"
+                                                 IsIndeterminate="{Binding !IsProgressKnown}" />
+                                    <TextBlock Grid.Column="1"
+                                               Classes="secondary"
+                                               VerticalAlignment="Center"
+                                               Text="{Binding TimeRemaining}" />
+                                </Grid>
 
-                                    <TextBlock Text="{Binding SizeChange}"
-                                               TextWrapping="Wrap"
-                                               IsVisible="{Binding SizeChange, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                    <TextBlock Classes="secondary"
-                                               Classes.danger="{Binding IsFailed}"
-                                               Text="{Binding Details}"
-                                               TextWrapping="Wrap"
-                                               IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                </StackPanel>
-
-                                <TextBlock Grid.Column="1"
-                                           VerticalAlignment="Center"
-                                           Classes.success="{Binding IsDone}"
+                                <TextBlock Text="{Binding SizeChange}"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding SizeChange, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="secondary"
                                            Classes.danger="{Binding IsFailed}"
-                                           Text="{Binding StatusText}" />
+                                           Text="{Binding Details}"
+                                           TextWrapping="Wrap"
+                                           IsVisible="{Binding Details, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </StackPanel>
 
-                                <StackPanel Grid.Column="2"
-                                            Orientation="Horizontal"
-                                            Spacing="{StaticResource ControlSpacing}"
-                                            VerticalAlignment="Center">
-                                    <Button Content="Show in folder"
-                                            IsVisible="{Binding IsDone}"
-                                            Command="{Binding #QueueList.((vm:QueueViewModel)DataContext).ShowInFolderCommand}"
-                                            CommandParameter="{Binding}" />
-                                    <Button Content="Retry"
-                                            IsVisible="{Binding IsFailed}"
-                                            Command="{Binding #QueueList.((vm:QueueViewModel)DataContext).RetryCommand}"
-                                            CommandParameter="{Binding}" />
-                                    <Button Content="Remove"
-                                            Command="{Binding #QueueList.((vm:QueueViewModel)DataContext).RemoveCommand}"
-                                            CommandParameter="{Binding}" />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+                            <TextBlock Grid.Column="1"
+                                       Classes="status"
+                                       Classes.success="{Binding IsDone}"
+                                       Classes.danger="{Binding IsFailed}"
+                                       Text="{Binding StatusText}" />
+
+                            <!-- The selected video's actions. A preview and
+                                 trim dialog will open from here too. -->
+                            <StackPanel Grid.Row="1"
+                                        Grid.ColumnSpan="2"
+                                        Classes="cardActions"
+                                        IsVisible="{Binding $parent[ListBoxItem].IsSelected}">
+                                <Button Content="Show in folder"
+                                        IsVisible="{Binding IsDone}"
+                                        Command="{Binding #QueueList.((vm:QueueViewModel)DataContext).ShowInFolderCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Button Content="Retry"
+                                        IsVisible="{Binding IsFailed}"
+                                        Command="{Binding #QueueList.((vm:QueueViewModel)DataContext).RetryCommand}"
+                                        CommandParameter="{Binding}" />
+                                <Button Content="Remove"
+                                        ToolTip.Tip="Take this video out of the queue (Delete). Stops it if it's being compressed."
+                                        Command="{Binding #QueueList.((vm:QueueViewModel)DataContext).RemoveCommand}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
     </Grid>
 
 </UserControl>
