@@ -125,7 +125,7 @@ public class DisplayTextTests
         var source = new SourceInfo { DurationSeconds = 10, Width = 1920, Height = 1080, Fps = 30, HasAudio = false };
         var output = new OutputSettings(1280, 720, 30, false, 0, "slow");
 
-        CompressionPlan Plan(EncodeMode mode) => new("clip.mov", source, output, mode, []);
+        CompressionPlan Plan(EncodeMode mode) => new("clip.mov", source, null, output, mode, []);
 
         Assert.Equal("CRF 22 (720p)", DisplayText.EncodeSettings(Plan(new ConstantQualityEncode("Balanced", 22, 5_000_000))));
         Assert.Equal("CRF 30 (720p)", DisplayText.EncodeSettings(Plan(new ConstantQualityEncode(null, 30, null))));

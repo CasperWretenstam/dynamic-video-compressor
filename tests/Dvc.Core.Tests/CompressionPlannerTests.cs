@@ -180,6 +180,90 @@ public class CompressionPlannerTests
     }
 
     [Fact]
+    public void PlanEncode_WithoutAStartOrEndCompressesTheWholeVideo()
+    {
+        var plan = Plan(Request(), Source);
+
+        Assert.Null(plan.Trim);
+        Assert.Equal(10, plan.DurationSeconds);
+    }
+
+    [Theory]
+    [InlineData(2.0, 6.0, 4)]
+    [InlineData(2.0, null, 8)]
+    [InlineData(null, 6.0, 6)]
+    [InlineData(0.0, 10.0, 10)]
+    public void PlanEncode_TrimSetsTheOutputsDuration(double? start, double? end, double expected)
+    {
+        var plan = Plan(Request() with { StartSeconds = start, EndSeconds = end }, Source);
+
+        Assert.Equal(new TrimRange(start ?? 0, end), plan.Trim);
+        Assert.Equal(expected, plan.DurationSeconds, precision: 10);
+        Assert.Equal(10, plan.Source.DurationSeconds);
+    }
+
+    [Fact]
+    public void PlanEncode_TargetSizeIsSpreadOverTheTrimmedLength()
+    {
+        var plan = Plan(Request(targetSizeBytes: 2_000_000) with { StartSeconds = 3, EndSeconds = 7 }, Source);
+
+        var mode = Assert.IsType<TargetSizeEncode>(plan.Mode);
+        Assert.Equal(VideoEncodingCalculator.BitrateFromTargetSize(2_000_000, 4, 128_000), mode.VideoBitrateBps);
+    }
+
+    [Fact]
+    public void PlanEncode_TargetTooSmallNamesTheTrimmedLength()
+    {
+        // 30KB over 4s is 60kbps, less than the audio alone needs.
+        var request = Request(targetSizeBytes: 30_000) with { StartSeconds = 3, EndSeconds = 7 };
+
+        var ex = Assert.Throws<CompressionFailedException>(() => Plan(request, Source));
+
+        Assert.Contains("4.0s of video", ex.Message);
+    }
+
+    [Theory]
+    [InlineData(5.0, 5.0, "after the start")]
+    [InlineData(5.0, 4.0, "after the start")]
+    [InlineData(null, 0.0, "after the start")]
+    [InlineData(5.0, double.NaN, "after the start")]
+    [InlineData(-1.0, 4.0, "before the beginning")]
+    [InlineData(double.NaN, null, "before the beginning")]
+    [InlineData(10.0, null, "start time is past the end")]
+    [InlineData(12.0, 14.0, "start time is past the end")]
+    [InlineData(5.0, 10.5, "end time is past the end")]
+    public void PlanEncode_TrimThatDoesNotFitTheVideoFails(double? start, double? end, string expected)
+    {
+        var request = Request() with { StartSeconds = start, EndSeconds = end };
+
+        var ex = Assert.Throws<CompressionFailedException>(() => Plan(request, Source));
+
+        Assert.Contains(expected, ex.Message);
+    }
+
+    [Fact]
+    public void PlanEncode_TrimEndingJustPastTheProbedDurationIsAccepted()
+    {
+        // A player can report a video as slightly longer than ffprobe does.
+        var plan = Plan(Request() with { StartSeconds = 5, EndSeconds = 10.05 }, Source);
+
+        Assert.Equal(10.05, plan.Trim!.EndSeconds);
+    }
+
+    [Fact]
+    public void PlanEncode_TrimWithUnknownDurationNeedsAnEndForATargetSize()
+    {
+        var noDuration = Source with { DurationSeconds = 0 };
+        var startOnly = Request(targetSizeBytes: 2_000_000) with { StartSeconds = 3 };
+        var startAndEnd = startOnly with { EndSeconds = 7 };
+
+        var ex = Assert.Throws<CompressionFailedException>(() => Plan(startOnly, noDuration));
+
+        Assert.Contains("duration", ex.Message);
+        Assert.Equal(4, Plan(startAndEnd, noDuration).DurationSeconds);
+    }
+
+    [Fact]
     public void PlanOutput_UnsetValuesFollowSourceWithinDefaultCaps()
     {
         var request = Request() with { DefaultMaxShortSide = 720, DefaultMaxFps = 24 };

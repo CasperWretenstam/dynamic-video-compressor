@@ -85,19 +85,44 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
             logger.LogWarning("{Warning}", warning);
         }
 
+        CompressionResult result;
         switch (plan.Mode)
         {
             case ConstantQualityEncode mode:
                 await EncodeConstantQualityAsync(plan, mode, outputPath, progress, cancellationToken);
-                return new CompressionResult([], new FileInfo(outputPath).Length);
+                result = new CompressionResult([], new FileInfo(outputPath).Length);
+                break;
 
             case TargetSizeEncode mode:
-                return await EncodeToTargetSizeAsync(plan, mode, outputPath, progress, cancellationToken);
+                result = await EncodeToTargetSizeAsync(plan, mode, outputPath, progress, cancellationToken);
+                break;
 
             default:
                 throw new ArgumentException($"Unknown encode mode {plan.Mode.GetType().Name}.", nameof(plan));
         }
+
+        if (plan.Trim is not null)
+        {
+            await EnsureHasVideoAsync(outputPath, cancellationToken);
+        }
+
+        return result;
     }
+
+    // When no frame falls between the start and end time, ffmpeg still exits
+    // normally and writes a file, without any video in it. Reported as a
+    // success, that could lead to the original being thrown away.
+    private static async Task EnsureHasVideoAsync(string outputPath, CancellationToken cancellationToken)
+    {
+        var output = await FFProbe.AnalyseAsync(outputPath, cancellationToken: cancellationToken);
+        if (output.PrimaryVideoStream is null)
+        {
+            throw NoFramesInTrim();
+        }
+    }
+
+    private static CompressionFailedException NoFramesInTrim() =>
+        new("There are no frames between the start and end time. Choose a longer part of the video.");
 
     private async Task EncodeConstantQualityAsync(
         CompressionPlan plan, ConstantQualityEncode mode, string outputPath, IProgress<EncodeProgress>? progress,
@@ -108,15 +133,15 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
         long? bufSizeBps = mode.MaxRateBps is { } maxRateBps ? (long)(maxRateBps * BufSizeMultiplier) : null;
 
         logger.LogInformation(
-            "Compressing: {DurationSeconds}s {SourceWidth}x{SourceHeight} {SourceFps}fps source -> {QualityPreference} (CRF {Crf}) @ {Width}x{Height}, {Fps} ({EncoderPreset}, {RateLimit})",
-            source.DurationSeconds, source.Width, source.Height, source.Fps, mode.QualityPreference ?? "CRF set directly",
+            "Compressing: {DurationSeconds}s of a {SourceWidth}x{SourceHeight} {SourceFps}fps source -> {QualityPreference} (CRF {Crf}) @ {Width}x{Height}, {Fps} ({EncoderPreset}, {RateLimit})",
+            plan.DurationSeconds, source.Width, source.Height, source.Fps, mode.QualityPreference ?? "CRF set directly",
             mode.Crf, output.Width, output.Height,
             output.ForceFps ? $"{output.Fps!.Value.ToString(CultureInfo.InvariantCulture)}fps" : "source fps",
             output.EncoderPreset,
             mode.MaxRateBps is { } rate ? $"maxrate {rate}bps, bufsize {bufSizeBps}bps" : "no bitrate ceiling");
 
-        var reporter = new ProgressReporter(progress, source.DurationSeconds, Attempt: 1);
-        await EncodeCrfAsync(plan.InputPath, outputPath, output, mode.Crf, mode.MaxRateBps, bufSizeBps, reporter, cancellationToken);
+        var reporter = new ProgressReporter(progress, plan.DurationSeconds, Attempt: 1);
+        await EncodeCrfAsync(plan, outputPath, mode.Crf, mode.MaxRateBps, bufSizeBps, reporter, cancellationToken);
     }
 
     private async Task<CompressionResult> EncodeToTargetSizeAsync(
@@ -124,7 +149,7 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
         CancellationToken cancellationToken)
     {
         var output = plan.Output;
-        var durationSeconds = plan.Source.DurationSeconds;
+        var durationSeconds = plan.DurationSeconds;
         var requestedSizeBytes = mode.TargetSizeBytes;
         var requestedSize = ByteFormatting.Format(requestedSizeBytes);
         var targetBitrateBps = mode.VideoBitrateBps;
@@ -142,18 +167,18 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
             var bufSizeBps = (long)(maxRateBps * BufSizeMultiplier);
 
             logger.LogInformation(
-                "Compressing (attempt {Attempt}): {DurationSeconds}s source -> target {TargetBitrateBps}bps video @ {Output} ({PassMode}, {EncoderPreset}, maxrate {MaxRateBps}bps, bufsize {BufSizeBps}bps)",
+                "Compressing (attempt {Attempt}): {DurationSeconds}s of video -> target {TargetBitrateBps}bps video @ {Output} ({PassMode}, {EncoderPreset}, maxrate {MaxRateBps}bps, bufsize {BufSizeBps}bps)",
                 attempt, durationSeconds, targetBitrateBps, outputDescription, mode.TwoPass ? "two-pass" : "one-pass",
                 output.EncoderPreset, maxRateBps, bufSizeBps);
 
             var reporter = new ProgressReporter(progress, durationSeconds, attempt);
             if (mode.TwoPass)
             {
-                await EncodeTwoPassAsync(plan.InputPath, outputPath, output, targetBitrateBps, maxRateBps, bufSizeBps, reporter, cancellationToken);
+                await EncodeTwoPassAsync(plan, outputPath, targetBitrateBps, maxRateBps, bufSizeBps, reporter, cancellationToken);
             }
             else
             {
-                await EncodeOnePassAsync(plan.InputPath, outputPath, output, targetBitrateBps, maxRateBps, bufSizeBps, reporter, cancellationToken);
+                await EncodeOnePassAsync(plan, outputPath, targetBitrateBps, maxRateBps, bufSizeBps, reporter, cancellationToken);
             }
 
             actualSizeBytes = new FileInfo(outputPath).Length;
@@ -211,14 +236,13 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
     // maxrate/bufsize, when given, only cap the worst case on unusually
     // complex content.
     private static async Task EncodeCrfAsync(
-        string inputPath, string outputPath, OutputSettings settings, int crf, long? maxRateBps, long? bufSizeBps,
+        CompressionPlan plan, string outputPath, int crf, long? maxRateBps, long? bufSizeBps,
         ProgressReporter reporter, CancellationToken cancellationToken)
     {
-        await FFMpegArguments
-            .FromFileInput(inputPath)
+        await FromInput(plan)
             .OutputToFile(outputPath, overwrite: true, options =>
             {
-                ApplyAudioSettings(ApplyVideoSettings(options, settings), settings).WithConstantRateFactor(crf);
+                ApplyAudioSettings(ApplyVideoSettings(options, plan), plan.Output).WithConstantRateFactor(crf);
                 if (maxRateBps is not null && bufSizeBps is not null)
                 {
                     options
@@ -237,7 +261,7 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
     // pass 2 uses it, via the passlog file, to spread the bit budget while
     // averaging to the target bitrate.
     private static async Task EncodeTwoPassAsync(
-        string inputPath, string outputPath, OutputSettings settings, long targetBitrateBps, long maxRateBps, long bufSizeBps,
+        CompressionPlan plan, string outputPath, long targetBitrateBps, long maxRateBps, long bufSizeBps,
         ProgressReporter reporter, CancellationToken cancellationToken)
     {
         // Unique per encode, so concurrent encodes never share a passlog.
@@ -245,9 +269,8 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
 
         try
         {
-            await FFMpegArguments
-                .FromFileInput(inputPath)
-                .OutputToFile(NullOutputPath, overwrite: true, options => ApplyVideoSettings(options, settings)
+            await FromInput(plan)
+                .OutputToFile(NullOutputPath, overwrite: true, options => ApplyVideoSettings(options, plan)
                     .WithVideoBitrate((int)(targetBitrateBps / 1000))
                     .WithCustomArgument("-an")
                     .WithCustomArgument("-pass 1")
@@ -259,9 +282,15 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
                 .WithProgress(reporter, EncodePass.First)
                 .ProcessAsynchronously();
 
-            await FFMpegArguments
-                .FromFileInput(inputPath)
-                .OutputToFile(outputPath, overwrite: true, options => ApplyAudioSettings(ApplyVideoSettings(options, settings), settings)
+            // Without a single frame to measure, x264 never finishes its log,
+            // and the second pass would fail on that with ffmpeg's own error.
+            if (plan.Trim is not null && !File.Exists($"{passLogPrefix}-0.log"))
+            {
+                throw NoFramesInTrim();
+            }
+
+            await FromInput(plan)
+                .OutputToFile(outputPath, overwrite: true, options => ApplyAudioSettings(ApplyVideoSettings(options, plan), plan.Output)
                     .WithVideoBitrate((int)(targetBitrateBps / 1000))
                     .WithCustomArgument("-pass 2")
                     .WithCustomArgument($"-passlogfile \"{passLogPrefix}\"")
@@ -276,6 +305,10 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
         {
             File.Delete($"{passLogPrefix}-0.log");
             File.Delete($"{passLogPrefix}-0.log.mbtree");
+
+            // The names x264 writes under until a first pass completes.
+            File.Delete($"{passLogPrefix}-0.log.temp");
+            File.Delete($"{passLogPrefix}-0.log.mbtree.temp");
         }
     }
 
@@ -283,12 +316,11 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
     // without seeing the whole clip first. Faster than two-pass, but more
     // prone to misallocating bits between simple and complex scenes.
     private static async Task EncodeOnePassAsync(
-        string inputPath, string outputPath, OutputSettings settings, long targetBitrateBps, long maxRateBps, long bufSizeBps,
+        CompressionPlan plan, string outputPath, long targetBitrateBps, long maxRateBps, long bufSizeBps,
         ProgressReporter reporter, CancellationToken cancellationToken)
     {
-        await FFMpegArguments
-            .FromFileInput(inputPath)
-            .OutputToFile(outputPath, overwrite: true, options => ApplyAudioSettings(ApplyVideoSettings(options, settings), settings)
+        await FromInput(plan)
+            .OutputToFile(outputPath, overwrite: true, options => ApplyAudioSettings(ApplyVideoSettings(options, plan), plan.Output)
                 .WithVideoBitrate((int)(targetBitrateBps / 1000))
                 .WithCustomArgument($"-maxrate {maxRateBps}")
                 .WithCustomArgument($"-bufsize {bufSizeBps}")
@@ -298,7 +330,19 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
             .ProcessAsynchronously();
     }
 
-    // Codec, pixel format, preset, size and framerate shared by every encode.
+    // The source file, with ffmpeg seeking in it first when only a part
+    // that starts further in is compressed.
+    private static FFMpegArguments FromInput(CompressionPlan plan) =>
+        FFMpegArguments.FromFileInput(plan.InputPath, verifyExists: true, options =>
+        {
+            if (plan.Trim?.InputArguments is { } seek)
+            {
+                options.WithCustomArgument(seek);
+            }
+        });
+
+    // The part of the source to keep, codec, pixel format, preset, size and
+    // framerate, shared by every encode.
     //
     // The output is always 8-bit 4:2:0. Otherwise ffmpeg keeps the source's
     // pixel format whenever libx264 can encode it, so a 10-bit, 4:2:2, 4:4:4
@@ -307,8 +351,14 @@ public class VideoCompressionService(ILogger<VideoCompressionService> logger) : 
     //
     // Framerate is only forced when it changes, so variable-framerate
     // sources keep their timing otherwise.
-    private static FFMpegArgumentOptions ApplyVideoSettings(FFMpegArgumentOptions options, OutputSettings settings)
+    private static FFMpegArgumentOptions ApplyVideoSettings(FFMpegArgumentOptions options, CompressionPlan plan)
     {
+        var settings = plan.Output;
+        if (plan.Trim?.OutputArguments is { } trim)
+        {
+            options.WithCustomArgument(trim);
+        }
+
         options
             .WithVideoCodec(VideoCodec.LibX264)
             .ForcePixelFormat("yuv420p")
