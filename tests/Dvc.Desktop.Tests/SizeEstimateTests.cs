@@ -62,6 +62,18 @@ public class SizeEstimateTests
     }
 
     [Fact]
+    public void ATrimmedVideo_IsEstimatedFromTheTrimmedLength()
+    {
+        // Half of the 10s source, with every setting the same.
+        var settings = CompressionSettings.Default with { Method = CompressionMethod.Quality };
+        var whole = Plan(settings);
+
+        var trimmed = SizeEstimate.For(whole with { Trim = new TrimRange(2, 7) });
+
+        Assert.Equal(SizeEstimate.For(whole)!.SizeBytes / 2, trimmed!.SizeBytes);
+    }
+
+    [Fact]
     public void AQualityTierOfUnknownDuration_HasNoEstimate()
     {
         var settings = CompressionSettings.Default with { Method = CompressionMethod.Quality };

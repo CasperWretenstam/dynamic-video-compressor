@@ -26,7 +26,7 @@ public enum EncodePass
 /// <param name="Fraction">
 /// The share of the current attempt that's done, from 0 to 1. Both runs of a
 /// two-pass encode count towards one range, the first up to
-/// <c>FirstPassShare</c> and the second the rest. Null when the source's
+/// <c>FirstPassShare</c> and the second the rest. Null when the output's
 /// duration is unknown, so there's nothing to measure against.
 /// </param>
 /// <param name="Pass">Which ffmpeg run of the attempt is in progress.</param>
@@ -48,11 +48,11 @@ public sealed record EncodeProgress(double? Fraction, EncodePass Pass, int Attem
     public const double FirstPassShare = 0.4;
 
     /// <summary>
-    /// The progress once ffmpeg has encoded up to <c>position</c> of a source
+    /// The progress once ffmpeg has encoded up to <c>position</c> of an output
     /// lasting <c>durationSeconds</c>, in the given run of the given attempt.
-    /// A position outside the source's duration is clamped to it.
+    /// A position outside that duration is clamped to it.
     /// </summary>
-    /// <param name="durationSeconds">The source's duration. Zero or less means unknown.</param>
+    /// <param name="durationSeconds">The output's duration: the source's, or that of the part being compressed. Zero or less means unknown.</param>
     public static EncodeProgress At(TimeSpan position, double durationSeconds, EncodePass pass, int attempt)
     {
         if (!(durationSeconds > 0))

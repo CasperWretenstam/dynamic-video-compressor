@@ -12,6 +12,19 @@ public sealed record CompressionRequest
     public required string InputPath { get; init; }
 
     /// <summary>
+    /// Where in the video to start, in seconds from its beginning. The first
+    /// frame kept is the one at this time, or the next one after it. Null
+    /// starts at the beginning.
+    /// </summary>
+    public double? StartSeconds { get; init; }
+
+    /// <summary>
+    /// Where in the video to stop, in seconds from its beginning. The last
+    /// frame kept is the one before this time. Null runs to the end.
+    /// </summary>
+    public double? EndSeconds { get; init; }
+
+    /// <summary>
     /// The file size to stay under, in bytes, encoded at a bitrate derived
     /// from it. Null when a quality tier (<c>QualityPreference</c>) or a CRF
     /// (<c>Crf</c>) is set instead.

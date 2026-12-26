@@ -168,7 +168,7 @@ A video is `Waiting`, `Compressing`, `Done` or `Failed`. There's no cancelled st
 `SizeEstimate.For` works only from the plan, with no sample encodes:
 
 - File size: the target itself ("Under 10.0 MB"), unless the bitrate was lowered to the source's own (`VideoEncodingCalculator.CapAtSourceBitrate`), told apart by comparing the plan's bitrate with what the target allows (`BitrateFromTargetSize`). Then it's that bitrate plus the audio over the duration ("About 6.2 MB").
-- Quality tier: the bitrate ceiling (`ConstantQualityEncode.MaxRateBps`) plus the audio over the duration, a limit rather than an estimate ("At most 48.3 MB"); real outputs usually come out well below it. The card's tooltip says so.
+- Quality tier: the bitrate ceiling (`ConstantQualityEncode.MaxRateBps`) plus the audio over the duration (`CompressionPlan.DurationSeconds`, the trimmed length when there's a trim), a limit rather than an estimate ("At most 48.3 MB"); real outputs usually come out well below it. The card's tooltip says so.
 - A Custom CRF has no ceiling, and an unknown duration gives nothing to go on, so neither shows a size.
 
 **Progress.** `CompressAsync` hands the runner a `Progress<EncodeProgress>`, created on the UI thread so reports arrive there. A report that arrives after its compression ended (checked by comparing the compression's cancellation source with the current one) is dropped. `QueueItemViewModel.ReportProgress` turns a report into the bar's value, `IsProgressKnown` (false gives a bar with no fixed end, for a source of unknown duration), the stage (`Phase`: "First pass", "Second pass", or "Correcting size" for a redone attempt) and the time remaining. The time remaining extrapolates from the elapsed time and fraction of the current attempt, measured from that attempt's start since a redo starts its fraction again from 0, and stays hidden for the first five seconds (`DisplayText.EstimateTimeRemaining`). The percentage is rounded but only reads 100% at the very end.
@@ -302,7 +302,7 @@ The root `CLAUDE.md`'s comment rules apply. `///` goes on the public members of 
 - `QueueItemViewModel.ReportProgress`: percentages, stages, unknown duration and the time remaining, including after a redo.
 - `DisplayText`: file sizes, durations, source details, size changes, the time remaining, bitrates, resolution names, the encode settings shown on a card and size estimates.
 - `QueueViewModel`'s selection: Delete removing the selected video and selecting the next, the last, none in an empty queue, another video's removal leaving it, the selected video removed while compressing, and Clear finished.
-- `SizeEstimate`: a file size, one capped at the source's bitrate, a tier's limit with and without audio, a Custom CRF and an unknown duration.
+- `SizeEstimate`: a file size, one capped at the source's bitrate, a tier's limit with and without audio, a Custom CRF, a trimmed video and an unknown duration.
 - `LicenceFiles` and `LicencesViewModel`: reading both files, missing files, the files the build ships, every shipped package named in the notices, and Open folder (opened, a missing folder, the file manager failing).
 - `AppVersion`: leaving out build metadata, a missing version, and that the build's own version is a plain semantic version.
 - `MainWindowViewModel`'s update banner: a newer release offered, none, and handing over to the updater (`FakeAppUpdater` in `TestSupport.cs`).

@@ -34,12 +34,12 @@ public sealed record SizeEstimate(long SizeBytes, SizeEstimateKind Kind)
 {
     /// <summary>
     /// The size a plan's encode comes out at, or null when there's nothing
-    /// to go on: a CRF set directly, which has no bitrate limit, or a source
-    /// of unknown duration.
+    /// to go on: a CRF set directly, which has no bitrate limit, or an
+    /// output of unknown duration.
     /// </summary>
     public static SizeEstimate? For(CompressionPlan plan)
     {
-        var durationSeconds = plan.Source.DurationSeconds;
+        var durationSeconds = plan.DurationSeconds;
         var audioBitrateBps = plan.Output.AudioBitrateBps;
 
         switch (plan.Mode)
