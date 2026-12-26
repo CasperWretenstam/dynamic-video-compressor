@@ -25,6 +25,7 @@ Requires the .NET 10 SDK, and real `ffmpeg`/`ffprobe` binaries on PATH (see "Ext
 - `Directory.Build.props`, `Directory.Packages.props` — build settings and package versions shared by every project (see "Conventions").
 - `Dockerfile`, `docker-compose.yml` — the API's container image (see `src/Dvc.Api/CLAUDE.md`).
 - `build/ffmpeg/` — the recipe for the ffmpeg build the desktop app bundles (see "Bundled ffmpeg build" in `src/Dvc.Desktop/CLAUDE.md`).
+- `build/mpv/` — the recipe for the desktop app's libmpv, its video player library, which the app doesn't use or ship yet (see "libmpv build" in `src/Dvc.Desktop/CLAUDE.md`).
 - `build/desktop/` — `Pack-Desktop.ps1`, which builds the desktop app's installer and update packages, the ffmpeg release it bundles (`ffmpeg-release.txt`) and each release's notes (`release-notes/`); see "Installing and updating" in `src/Dvc.Desktop/CLAUDE.md`.
 - `dotnet-tools.json` — local .NET tools, so far Velopack's `vpk`, at the same version as the `Velopack` package; `dotnet tool restore` installs them.
 - `.github/workflows/` — GitHub Actions workflows.
@@ -35,6 +36,7 @@ CI (`.github/workflows/`), all on GitHub Actions with actions pinned to commit S
 - `ci.yml` builds the solution and runs every test on Windows, for each pull request to `main` and each push to it.
 - `desktop-release.yml` tests, packs and publishes the desktop app when a `desktop/vX.Y.Z` tag is pushed, and only packs for a pull request that changes the packaging (see "Installing and updating" in `src/Dvc.Desktop/CLAUDE.md`).
 - `ffmpeg.yml` builds the desktop app's ffmpeg on pull requests that change its recipe, and publishes it when run by hand on `main` (see "Bundled ffmpeg build" there).
+- `mpv.yml` does the same for the desktop app's libmpv (see "libmpv build" there).
 
 ## Commands
 
