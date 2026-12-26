@@ -124,6 +124,18 @@ The installed app ships its own `ffmpeg.exe` and `ffprobe.exe`, so users don't i
 
 **Updating a component.** Change its version and checksum in `versions.sh` (take the checksum from the publisher, or from a download whose signature has been checked: FFmpeg's and zlib's `.asc` files), set `BUILD_REVISION` back to 1 for a new FFmpeg version or raise it for any other change, and check the new build the way the first one was checked: the formats the app accepts decode, both encode modes work through `CompressionRunner`, ffmpeg's log lists the CPU capabilities (AVX2 and others, which shows x264's assembly is in), and encoding is as fast as before.
 
+## libmpv build
+
+`build/mpv/` builds `libmpv-2.dll`, mpv's player library, for the app to play video with. The app doesn't load or ship it yet: `Pack-Desktop.ps1`, `LICENSE` and the third-party notices don't know about it.
+
+**Why an LGPL build of our own.** `ffmpeg.exe` can be GPL because the app runs it as a separate program. libmpv is loaded into the app's own process, where GPL code could require the whole app to be offered under the GPL. So mpv is built with `-Dgpl=false`, and its FFmpeg, separate from the one in `build/ffmpeg/`, without `--enable-gpl`, `--enable-version3` or `--enable-nonfree`. The build fails if either is configured otherwise, or if a library is linked that isn't in the list `build.sh` expects, since a new library needs its licence checked first. mpv's own releases include an LGPL `libmpv` too, but it's 126 MB against 29 MB here, and shipping it would mean providing the source of every library in it.
+
+**What's in it.** For playback only: mpv without its command-line player or scripting (so options such as `ytdl` and `load-scripts` don't exist, and setting them fails); FFmpeg's decoders and demuxers, and the few filters mpv uses by itself; dav1d for AV1 and zlib; libplacebo and libass, which mpv requires, with FreeType, FriBidi and HarfBuzz for libass. It draws through OpenGL or in software and plays sound through WASAPI. mpv's own Direct3D code is off, since it doesn't link without two shader compilers. GPU decoding goes through FFmpeg instead (`hwdec=auto-copy`, reported as `d3d11va-copy`), which only works for the modes that copy frames back from the GPU.
+
+**How it's built and published.** The same way as the ffmpeg build above: `docker build --output build/mpv/out build/mpv`, with every source pinned in `versions.sh`, and `.github/workflows/mpv.yml` publishing an `mpv/<version>-<revision>` pre-release when run by hand on `main`. It differs in two ways: the container is Ubuntu 26.04, for its newer MinGW-w64, and libraries that don't depend on each other build at the same time, each with its own log, shown when it fails.
+
+**Updating a component.** As for ffmpeg, in `build/mpv/versions.sh`. The Vulkan headers' commit follows libplacebo's (its `3rdparty/Vulkan-Headers` submodule). Then check that a new build plays every accepted file type, seeks to exact frames and steps both ways, with and without GPU decoding.
+
 ## Licences
 
 The repository's `LICENSE` covers both the source (visible for viewing only) and the app: anyone may download it from the GitHub Releases, install it and use it for free, but not redistribute or modify it. The bundled ffmpeg is excluded from those terms, since it's under the GPL and its recipients may pass it on.

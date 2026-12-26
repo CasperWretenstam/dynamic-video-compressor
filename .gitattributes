@@ -3,9 +3,11 @@
 ###############################################################################
 * text=auto
 
-# The ffmpeg build recipe runs in a Linux container, where a shell script
-# with Windows line endings fails, so it keeps Unix ones in every checkout.
+# The ffmpeg and libmpv build recipes run in a Linux container, where a shell
+# script with Windows line endings fails, so they keep Unix ones in every
+# checkout.
 build/ffmpeg/** text eol=lf
+build/mpv/** text eol=lf
 
 ###############################################################################
 # Set default behavior for command prompt diff.
